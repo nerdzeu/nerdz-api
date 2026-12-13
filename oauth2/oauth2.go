@@ -110,17 +110,21 @@ func Token() echo.HandlerFunc {
 		defer resp.Close()
 
 		if ar := oauth.HandleAccessRequest(resp, c.Request()); ar != nil {
+			// A client registered with an empty secret is a public client (e.g. a mobile app,
+			// whose secret can't be kept): it is allowed only the authorization code flow
+			// with PKCE, and refreshing its tokens.
+			public := ar.Client != nil && ar.Client.GetSecret() == ""
 			switch ar.Type {
 			case osin.AUTHORIZATION_CODE:
-				ar.Authorized = true
+				ar.Authorized = !public || (ar.AuthorizeData != nil && ar.AuthorizeData.CodeChallenge != "")
 			case osin.REFRESH_TOKEN:
 				ar.Authorized = true
 			case osin.PASSWORD:
-				if _, err := nerdz.Login(ar.Username, ar.Password); err == nil {
+				if _, err := nerdz.Login(ar.Username, ar.Password); err == nil && !public {
 					ar.Authorized = true
 				}
 			case osin.CLIENT_CREDENTIALS:
-				ar.Authorized = true
+				ar.Authorized = !public
 			}
 			oauth.FinishAccessRequest(resp, c.Request(), ar)
 		}

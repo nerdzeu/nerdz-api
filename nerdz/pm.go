@@ -76,6 +76,7 @@ func (c *Conversation) GetTO(users ...*User) *ConversationTO {
 		ToInfo:      toInfo,
 		LastMessage: c.LastMessage,
 		Time:        c.Time,
+		Timestamp:   c.Time.Unix(),
 		ToRead:      c.ToRead,
 	}
 }

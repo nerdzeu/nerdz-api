@@ -221,15 +221,17 @@ func (user *User) NotificationCount() (*NotificationCountTO, error) {
 	return &ret, err
 }
 
-// MarkNotificationsRead marks every notification as read
+// MarkNotificationsRead marks every notification as read.
+// Comment notifications are deleted, as the website does when the comments are read:
+// the comment triggers do not notify a user that still has a row for the post.
 func (user *User) MarkNotificationsRead() error {
 	tx, err := Db().DB().Begin()
 	if err != nil {
 		return err
 	}
 	for _, q := range []string{
-		`UPDATE comments_notify SET to_notify = FALSE WHERE "to" = $1 AND to_notify`,
-		`UPDATE groups_comments_notify SET to_notify = FALSE WHERE "to" = $1 AND to_notify`,
+		`DELETE FROM comments_notify WHERE "to" = $1`,
+		`DELETE FROM groups_comments_notify WHERE "to" = $1`,
 		`UPDATE posts_notify SET to_notify = FALSE WHERE "to" = $1 AND to_notify`,
 		`UPDATE groups_notify SET to_notify = FALSE WHERE "to" = $1 AND to_notify`,
 		`UPDATE followers SET to_notify = FALSE WHERE "to" = $1 AND to_notify`,
@@ -247,16 +249,17 @@ func (user *User) MarkNotificationsRead() error {
 }
 
 // MarkPostNotificationsRead marks as read the notifications about a post
-// (comments, new post on the board, mentions)
+// (comments, new post on the board, mentions). Like the website, it deletes the
+// comment notifications, so that new comments notify the user again.
 func (user *User) MarkPostNotificationsRead(hpid uint64, project bool) error {
 	queries := []string{
-		`UPDATE comments_notify SET to_notify = FALSE WHERE "to" = $1 AND hpid = $2 AND to_notify`,
+		`DELETE FROM comments_notify WHERE "to" = $1 AND hpid = $2`,
 		`UPDATE posts_notify SET to_notify = FALSE WHERE "to" = $1 AND hpid = $2 AND to_notify`,
 		`UPDATE mentions SET to_notify = FALSE WHERE "to" = $1 AND u_hpid = $2 AND to_notify`,
 	}
 	if project {
 		queries = []string{
-			`UPDATE groups_comments_notify SET to_notify = FALSE WHERE "to" = $1 AND hpid = $2 AND to_notify`,
+			`DELETE FROM groups_comments_notify WHERE "to" = $1 AND hpid = $2`,
 			`UPDATE groups_notify SET to_notify = FALSE WHERE "to" = $1 AND hpid = $2 AND to_notify`,
 			`UPDATE mentions SET to_notify = FALSE WHERE "to" = $1 AND g_hpid = $2 AND to_notify`,
 		}

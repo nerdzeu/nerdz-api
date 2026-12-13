@@ -48,10 +48,10 @@ func ok(c echo.Context, data interface{}) error {
 	})
 }
 
-// beforeParam parses the "before" query parameter: a unix timestamp
+// beforeParam parses the "before" query parameter: a unix timestamp, with fractional seconds
 func beforeParam(c echo.Context) *time.Time {
-	if b, err := strconv.ParseInt(c.QueryParam("before"), 10, 64); err == nil && b > 0 {
-		t := time.Unix(b, 0).UTC()
+	if b, err := strconv.ParseFloat(c.QueryParam("before"), 64); err == nil && b > 0 {
+		t := time.UnixMicro(int64(b * 1e6)).UTC()
 		return &t
 	}
 	return nil
@@ -262,7 +262,7 @@ func Bookmarks() echo.HandlerFunc {
 		type bookmark struct {
 			Post      *nerdz.PostTO `json:"post"`
 			Time      time.Time     `json:"time"`
-			Timestamp int64         `json:"timestamp"`
+			Timestamp float64       `json:"timestamp"`
 		}
 		ret := []bookmark{}
 		for i, post := range posts {
@@ -274,7 +274,7 @@ func Bookmarks() echo.HandlerFunc {
 				to = p.GetTO(me)
 			}
 			if to != nil {
-				ret = append(ret, bookmark{Post: to, Time: times[i], Timestamp: times[i].Unix()})
+				ret = append(ret, bookmark{Post: to, Time: times[i], Timestamp: float64(times[i].UnixMicro()) / 1e6})
 			}
 		}
 		return ok(c, ret)

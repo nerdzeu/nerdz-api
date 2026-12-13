@@ -419,24 +419,19 @@ func (user *User) Vote(message existingMessage, vote int8) (Vote, error) {
 
 // Conversations returns all the private conversations done by the user
 func (user *User) Conversations() (*[]Conversation, error) {
+	// One row per conversation: the last message (with its real sender and recipient),
+	// and to_read true when the conversation has messages to user still to be read.
 	var convList []Conversation
-	err := Db().Raw(`WITH conversations_with_duplicates AS (
-		SELECT DISTINCT ?::bigint AS me, otherid, MAX(times) as "time", to_read FROM (
-			SELECT MAX("time") AS times, "from" as otherid, to_read FROM pms WHERE "to" = ? GROUP BY "from", to_read
-			UNION
-			SELECT MAX("time") AS times, "to" as otherid, FALSE AS to_read FROM pms WHERE "from" = ? GROUP BY "to", to_read
-		) AS tmp GROUP BY otherid, to_read
-	)
-	SELECT c.me, c.otherid, p.message, MAX(c."time") AS t, c.to_read
-	FROM conversations_with_duplicates c
-	INNER JOIN pms p
-	ON c."time" = p."time" AND (
-		(c.me = p."from" AND c.otherid = p."to")
-		OR
-		(c.me = p."to" AND c.otherid = p."from")
-	)
-	GROUP BY c.me, c.otherid, p.message, c.to_read
-	ORDER BY to_read DESC, t DESC`, user.ID(), user.ID(), user.ID()).Scan(&convList)
+	err := Db().Raw(`SELECT p."from", p."to", p.message AS last_message, p."time", c.unread AS to_read
+	FROM (
+		SELECT CASE WHEN "from" = ? THEN "to" ELSE "from" END AS other,
+			MAX(pmid) AS last,
+			bool_or("to" = ? AND to_read) AS unread
+		FROM pms WHERE "from" = ? OR "to" = ?
+		GROUP BY other
+	) c
+	INNER JOIN pms p ON p.pmid = c.last
+	ORDER BY c.unread DESC, p."time" DESC`, user.ID(), user.ID(), user.ID(), user.ID()).Scan(&convList)
 	return &convList, err
 }
 

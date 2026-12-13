@@ -42,7 +42,7 @@ type Config struct {
 	Languages  []string
 	Scopes     []string
 	Templates  map[uint8]string
-	EnableLog  bool  //optional: default: false
+	EnableLog  bool   //optional: default: false
 	Port       uint16 // API port, optional -> default: 7536
 	Host       string
 	Scheme     string

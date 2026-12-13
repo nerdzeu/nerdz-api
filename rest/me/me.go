@@ -603,6 +603,10 @@ func Conversation() echo.HandlerFunc {
 		options := c.Get("pmsOptions").(*nerdz.PmsOptions)
 		me := c.Get("me").(*nerdz.User)
 		conversation, err = me.Pms(other.ID(), *options)
+		if err == nil {
+			// reading the conversation reads the messages, like the website does
+			err = me.MarkConversationRead(other.ID())
+		}
 
 		if err != nil {
 			errstr := "unable to fetch conversation with the specified user"

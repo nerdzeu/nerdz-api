@@ -26,6 +26,7 @@ import (
 	"github.com/nerdzeu/nerdz-api/oauth2"
 	"github.com/nerdzeu/nerdz-api/rest/me"
 	"github.com/nerdzeu/nerdz-api/rest/project"
+	"github.com/nerdzeu/nerdz-api/rest/search"
 	"github.com/nerdzeu/nerdz-api/rest/user"
 	"github.com/nerdzeu/nerdz-api/stream"
 	"github.com/openshift/osin"
@@ -39,7 +40,7 @@ const VERSION = 1
 func Init(enableLog bool) *echo.Echo {
 	e := echo.New()
 	if enableLog {
-		e.Use(middleware.Logger())
+		e.Use(middleware.RequestLogger())
 	}
 	e.Pre(middleware.RemoveTrailingSlash())
 
@@ -158,6 +159,15 @@ func Init(enableLog bool) *echo.Echo {
 	// Read only
 	meG.GET("/blacklisting", me.Blacklisting())
 	meG.GET("/home", me.Home(), setPostlist())
+	// Notifications
+	meG.GET("/notifications", me.Notifications())
+	meG.GET("/notifications/count", me.NotificationCount())
+	meG.POST("/notifications/read", me.ReadNotifications())
+	// Push notifications devices
+	meG.POST("/devices", me.NewDevice())
+	meG.DELETE("/devices/:token", me.DeleteDevice())
+	// Bookmarked posts
+	meG.GET("/bookmarks", me.Bookmarks())
 	meG.GET("/pms", me.Conversations())
 	// uses setPmsOptions middleware
 	meG.GET("/pms/:other", me.Conversation(), setPmsOptions())
@@ -250,6 +260,16 @@ func Init(enableLog bool) *echo.Echo {
 	// Votes
 	projectG.GET("/:id/posts/:pid/comments/:cid/votes", project.PostCommentVotes(), project.SetPost(), project.SetComment())
 	projectG.POST("/:id/posts/:pid/comments/:cid/votes", project.NewPostCommentVote(), project.SetPost(), project.SetComment())
+
+	/**************************************************************************
+	* ROUTE /search
+	* Authorization required
+	***************************************************************************/
+	searchG := basePath.Group("/search")
+	searchG.Use(authorization())
+	searchG.GET("/users", search.Users())
+	searchG.GET("/projects", search.Projects())
+	searchG.GET("/posts", search.Posts(), setPostlist())
 
 	/**************************************************************************
 	* Stream API

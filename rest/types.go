@@ -18,6 +18,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 package rest
 
 import (
+	"time"
+
 	"github.com/nerdzeu/nerdz-api/nerdz"
 )
 
@@ -72,6 +74,46 @@ type UserInfo struct {
 	// The personal information of the user
 	// in: body
 	Personal *nerdz.PersonalInfoTO `json:"personal"`
+	// The relation between the current user and the user, present on /users/{id}
+	// in: body
+	Relation *UserRelation `json:"relation,omitempty"`
+}
+
+// UserRelation describes what the current user has to do with another user
+//
+// swagger:model
+type UserRelation struct {
+	// the current user follows the user
+	Following bool `json:"following"`
+	// the user follows the current user
+	Follower bool `json:"follower"`
+	// the current user blacklisted the user
+	Blacklisted bool `json:"blacklisted"`
+	// the current user whitelisted the user
+	Whitelisted bool `json:"whitelisted"`
+	// number of followers and of users followed
+	Followers  int `json:"followers"`
+	Followings int `json:"followings"`
+}
+
+// ProjectDetails are the information of a project shown on its page
+//
+// swagger:model
+type ProjectDetails struct {
+	Description  string    `json:"description"`
+	Goal         string    `json:"goal"`
+	Website      string    `json:"website"`
+	Photo        string    `json:"photo"`
+	Private      bool      `json:"private"`
+	Visible      bool      `json:"visible"`
+	Open         bool      `json:"open"`
+	CreationTime time.Time `json:"creationTime"`
+	Members      int       `json:"members"`
+	Followers    int       `json:"followers"`
+	// relation with the current user
+	Following bool `json:"following"`
+	Member    bool `json:"member"`
+	Owner     bool `json:"owner"`
 }
 
 // ProjectInfo represents the project information
@@ -81,6 +123,9 @@ type ProjectInfo struct {
 	// The general information of the project
 	// in: body
 	Info *nerdz.InfoTO `json:"info"`
+	// Details, present on /projects/{id}
+	// in: body
+	Details *ProjectDetails `json:"details,omitempty"`
 }
 
 // PostID is the post ID swagger parameter

@@ -35,7 +35,7 @@ func TestCreateApplication(t *testing.T) {
 		UserData:    me.Counter,
 	}
 
-	if client1, err = store.CreateClient(create, "Application 1"); err != nil {
+	if client1, err = store.CreateClient(create, "Application 1", "base:read,write"); err != nil {
 		t.Fatalf("unable to create application client1: %s\n", err.Error())
 	}
 
@@ -56,7 +56,7 @@ func TestCreateApplication(t *testing.T) {
 		UserData:    me.Counter,
 	}
 
-	if client2, err = store.CreateClient(create2, "Application 2"); err != nil {
+	if client2, err = store.CreateClient(create2, "Application 2", "base:read,write"); err != nil {
 		t.Fatalf("unable to create application client2: %s\n", err.Error())
 	}
 }

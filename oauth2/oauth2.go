@@ -45,13 +45,13 @@ func Authorize() echo.HandlerFunc {
 
 		if ar := oauth.HandleAuthorizeRequest(resp, c.Request()); ar != nil {
 			if c.QueryParam("authorized") == "" || c.QueryParam("authorized_code") == "" {
-				return c.Redirect(http.StatusFound, fmt.Sprintf("%s/oauth2/authorize.php?client_id=%s&response_type=%s&redirect_uri=%s&scope=%s&state=%s",
-					nerdz.Configuration.NERDZURL().String(),
-					url.QueryEscape(c.QueryParam("client_id")),
-					url.QueryEscape(c.QueryParam("response_type")),
-					url.QueryEscape(c.QueryParam("redirect_uri")),
-					url.QueryEscape(c.QueryParam("scope")),
-					url.QueryEscape(c.QueryParam("state"))))
+				// The user approves the request on the website, that sends it back here with
+				// the authorized and authorized_code parameters
+				params := url.Values{}
+				for _, p := range []string{"client_id", "response_type", "redirect_uri", "scope", "state", "code_challenge", "code_challenge_method"} {
+					params.Set(p, c.QueryParam(p))
+				}
+				return c.Redirect(http.StatusFound, nerdz.Configuration.NERDZURL().String()+"/oauth2/authorize.php?"+params.Encode())
 			} else {
 				var e error
 				var userID uint64
@@ -110,17 +110,21 @@ func Token() echo.HandlerFunc {
 		defer resp.Close()
 
 		if ar := oauth.HandleAccessRequest(resp, c.Request()); ar != nil {
+			// A client registered with an empty secret is a public client (e.g. a mobile app,
+			// whose secret can't be kept): it is allowed only the authorization code flow
+			// with PKCE, and refreshing its tokens.
+			public := ar.Client != nil && ar.Client.GetSecret() == ""
 			switch ar.Type {
 			case osin.AUTHORIZATION_CODE:
-				ar.Authorized = true
+				ar.Authorized = !public || (ar.AuthorizeData != nil && ar.AuthorizeData.CodeChallenge != "")
 			case osin.REFRESH_TOKEN:
 				ar.Authorized = true
 			case osin.PASSWORD:
-				if _, err := nerdz.Login(ar.Username, ar.Password); err == nil {
+				if _, err := nerdz.Login(ar.Username, ar.Password); err == nil && !public {
 					ar.Authorized = true
 				}
 			case osin.CLIENT_CREDENTIALS:
-				ar.Authorized = true
+				ar.Authorized = !public
 			}
 			oauth.FinishAccessRequest(resp, c.Request(), ar)
 		}

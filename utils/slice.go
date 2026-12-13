@@ -43,7 +43,7 @@ func copyElement(source reflect.Value) reflect.Value {
 // panics if slice type is different
 func ReverseSlice(slice interface{}) interface{} {
 	switch reflect.TypeOf(slice).Kind() {
-	case reflect.Slice, reflect.Ptr:
+	case reflect.Slice, reflect.Pointer:
 		values := reflect.Indirect(reflect.ValueOf(slice))
 		if values.Len() == 0 {
 			return slice
@@ -66,7 +66,7 @@ func ReverseSlice(slice interface{}) interface{} {
 // InSlice returns true if value is in slice
 func InSlice(value, slice interface{}) bool {
 	switch reflect.TypeOf(slice).Kind() {
-	case reflect.Slice, reflect.Ptr:
+	case reflect.Slice, reflect.Pointer:
 		values := reflect.Indirect(reflect.ValueOf(slice))
 		if values.Len() == 0 {
 			return false

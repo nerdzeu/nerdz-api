@@ -584,7 +584,6 @@ func (p *UserPost) GetTO(users ...*User) *PostTO {
 
 	postTO.Rate = p.VotesCount()
 	postTO.RevisionsCount = p.RevisionsNumber()
-	postTO.CommentsCount = p.CommentsCount()
 	postTO.BookmarksCount = p.BookmarksCount()
 	postTO.LurkersCount = p.LurkersCount()
 	postTO.Timestamp = p.Time.Unix()
@@ -594,6 +593,7 @@ func (p *UserPost) GetTO(users ...*User) *PostTO {
 	postTO.CanDelete = user.CanDelete(p)
 	postTO.CanEdit = user.CanEdit(p)
 	postTO.CanLurk = user.CanLurk(p)
+	postTO.CommentsCount, postTO.Vote, postTO.Locked = postExtra(p.Hpid, false, user.ID())
 	return postTO
 }
 
@@ -725,6 +725,7 @@ func (c *UserPostComment) GetTO(users ...*User) *UserPostCommentTO {
 	if to, e := NewUser(c.To); e == nil {
 		toInfo = to.Info().GetTO()
 	}
+	rate, vote := commentExtra(c.Hcid, false, user.ID())
 	return &UserPostCommentTO{
 		original:  c,
 		Hcid:      c.Hcid,
@@ -737,6 +738,8 @@ func (c *UserPostComment) GetTO(users ...*User) *UserPostCommentTO {
 		Timestamp: c.Time.Unix(),
 		CanEdit:   user.CanEdit(c),
 		CanDelete: user.CanDelete(c),
+		Rate:      rate,
+		Vote:      vote,
 	}
 }
 
@@ -979,7 +982,6 @@ func (p *ProjectPost) GetTO(users ...*User) *PostTO {
 
 	postTO.Rate = p.VotesCount()
 	postTO.RevisionsCount = p.RevisionsNumber()
-	postTO.CommentsCount = p.CommentsCount()
 	postTO.BookmarksCount = p.BookmarksCount()
 	postTO.LurkersCount = p.LurkersCount()
 	postTO.Timestamp = p.Time.Unix()
@@ -989,6 +991,7 @@ func (p *ProjectPost) GetTO(users ...*User) *PostTO {
 	postTO.CanDelete = user.CanDelete(p)
 	postTO.CanEdit = user.CanEdit(p)
 	postTO.CanLurk = user.CanLurk(p)
+	postTO.CommentsCount, postTO.Vote, postTO.Locked = postExtra(p.Hpid, true, user.ID())
 	return postTO
 }
 
@@ -1116,6 +1119,7 @@ func (c *ProjectPostComment) GetTO(users ...*User) *ProjectPostCommentTO {
 	if to, e := NewProject(c.To); e == nil {
 		toInfo = to.Info().GetTO()
 	}
+	rate, vote := commentExtra(c.Hcid, true, user.ID())
 	return &ProjectPostCommentTO{
 		original:  c,
 		Hcid:      c.Hcid,
@@ -1128,6 +1132,8 @@ func (c *ProjectPostComment) GetTO(users ...*User) *ProjectPostCommentTO {
 		Timestamp: c.Time.Unix(),
 		CanDelete: user.CanDelete(c),
 		CanEdit:   user.CanEdit(c),
+		Rate:      rate,
+		Vote:      vote,
 	}
 }
 
@@ -1479,6 +1485,10 @@ type OAuth2AuthorizeData struct {
 	Scope string
 	// RedirectUri is the RedirectUri associated with the token
 	RedirectURI string
+	// CodeChallenge is the PKCE code challenge (RFC 7636), empty if the client did not send one
+	CodeChallenge string
+	// CodeChallengeMethod is the PKCE method: plain or S256
+	CodeChallengeMethod string
 	// UserID is references the User that created the authorization request and thus the AuthorizeData
 	UserID uint64
 }

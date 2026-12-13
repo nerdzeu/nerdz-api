@@ -5,7 +5,7 @@
 # To generate the partial.yml file that merge this file and the comments in the source
 # code, run: swagger generate spec -i ./doc/swagger/manual.yml -o ./doc/swagger/partial.json
 # (js-beautify -r ./doc/swagger/partial.json)
-# 
+#
 # After that, we can find the errors in the generated file using swagger validate ./doc/swagger/partial.json
 # At the end of the review process, save the complete file to ./doc/swagger/swagger.json
 #
@@ -23,7 +23,7 @@ securityDefinitions:
     flow: implicit
     authorizationUrl: https://www.nerdz.eu/oauth2/authorize.php?client_id=CLIENT-ID&redirect_uri=REDIRECT-URI&response_type=token
     scopes:
-        profile:read: Grants read access to profile info. 
+        profile:read: Grants read access to profile info.
         profile:write: Grants write access to profile info.
 
         projects:read: Grants read access to projects info.

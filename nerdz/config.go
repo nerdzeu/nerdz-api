@@ -35,17 +35,22 @@ type Config struct {
 	DbPassword string // optional -> default:
 	DbName     string
 	DbHost     string // optional -> default: localhost
-	DbPort     int16  // optional -> default: 5432
+	DbPort     uint16 // optional -> default: 5432
 	DbSSLMode  string // optional -> default: disable
 	NERDZPath  string
 	NERDZHost  string
 	Languages  []string
 	Scopes     []string
 	Templates  map[uint8]string
-	EnableLog  bool  //optional: default: false
-	Port       int16 // API port, optional -> default: 7536
+	EnableLog  bool   //optional: default: false
+	Port       uint16 // API port, optional -> default: 7536
 	Host       string
 	Scheme     string
+	// NERDZScheme is the scheme of the website (NERDZHost): optional -> default: https
+	NERDZScheme string
+	// FCMServiceAccountFile is the path of the Firebase service account JSON used to send
+	// push notifications: optional -> push notifications disabled when empty
+	FCMServiceAccountFile string
 }
 
 // Configuration represent the parsed configuration file
@@ -155,8 +160,12 @@ func (conf *Config) APIURL() *url.URL {
 
 // NERDZURL returns the NERDZ URL, with https protocol
 func (conf *Config) NERDZURL() *url.URL {
+	scheme := "https"
+	if Configuration.NERDZScheme != "" {
+		scheme = Configuration.NERDZScheme
+	}
 	return &url.URL{
-		Scheme: "https",
+		Scheme: scheme,
 		Host:   Configuration.NERDZHost,
 	}
 }

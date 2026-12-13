@@ -1,0 +1,84 @@
+/*
+Copyright (C) 2016-2026 Paolo Galeone <nessuno@nerdz.eu>
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+package utils
+
+import (
+	"html"
+	"regexp"
+	"strings"
+)
+
+// PreviewLength is the maximum length, in characters, of the preview of a message
+const PreviewLength = 140
+
+var (
+	// quotes repeat someone else, spoilers must stay hidden, embeds are only addresses
+	hiddenBlocks = func() []*regexp.Regexp {
+		var ret []*regexp.Regexp
+		for _, tag := range []string{"quote", "spoiler", "img", "video", "youtube", "yt", "music", "twitter", "gist"} {
+			ret = append(ret, regexp.MustCompile(`(?is)\[`+tag+`(?:=[^\]]*)?\].*?\[/`+tag+`\]`))
+		}
+		return ret
+	}()
+	bbcodeTag = regexp.MustCompile(`\[/?[a-zA-Z0-9]+(?:=[^\]]*)?\]`)
+)
+
+// Preview returns the text of a message, as stored (HTML-escaped BBCode), for a notification:
+// plain text without markup, quotes, spoilers or embeds, of at most PreviewLength characters.
+// The rules are the ones of the website (Notification::preview), but the result is not escaped.
+func Preview(message string) string {
+	text := dropCommentQuotes(html.UnescapeString(message))
+	for _, re := range hiddenBlocks {
+		text = re.ReplaceAllString(text, " ")
+	}
+	text = bbcodeTag.ReplaceAllString(text, "")
+	text = strings.Join(strings.Fields(text), " ")
+	if r := []rune(text); len(r) > PreviewLength {
+		text = strings.TrimRight(string(r[:PreviewLength-1]), " ") + "…"
+	}
+	return text
+}
+
+// dropCommentQuotes removes the quoted comments, innermost first: they are expanded on save.
+func dropCommentQuotes(text string) string {
+	const open, closing = "[commentquote=", "[/commentquote]"
+	for i := 0; i < 10; i++ {
+		lower := asciiLower(text)
+		end := strings.Index(lower, closing)
+		if end < 0 {
+			break
+		}
+		start := strings.LastIndex(lower[:end], open)
+		if start < 0 {
+			break
+		}
+		text = text[:start] + " " + text[end+len(closing):]
+	}
+	return text
+}
+
+// asciiLower lowercases only ASCII letters, so that byte offsets stay the same
+func asciiLower(s string) string {
+	b := []byte(s)
+	for i, c := range b {
+		if 'A' <= c && c <= 'Z' {
+			b[i] = c + 'a' - 'A'
+		}
+	}
+	return string(b)
+}

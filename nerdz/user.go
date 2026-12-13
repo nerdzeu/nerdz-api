@@ -21,6 +21,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/galeone/igor"
 	"net/mail"
 	"net/url"
 	"reflect"
@@ -285,11 +286,10 @@ func (user *User) UserHome(options PostlistOptions) *[]UserPost {
 	return &posts
 }
 
-// Home returns a slice of Post representing the user home. Posts are
-// filtered by specified options.
-func (user *User) Home(options PostlistOptions) *[]Message {
+// homeQuery returns the query of the posts (from users and projects) the user can see
+func (user *User) homeQuery() *igor.Database {
 	var message Message
-	query := Db().
+	return Db().
 		CTE(`WITH blist AS (SELECT "to" FROM blacklist WHERE "from" = ?)`, user.ID()). // WITH cte
 		Table(message.TableName()).                                                    // select * from messages
 		Where(`"from" NOT IN (SELECT * FROM blist) AND
@@ -306,6 +306,13 @@ func (user *User) Home(options PostlistOptions) *[]Message {
 		)
 		END`, user.ID()).
 		Order("time DESC")
+}
+
+// Home returns a slice of Post representing the user home. Posts are
+// filtered by specified options.
+func (user *User) Home(options PostlistOptions) *[]Message {
+	var message Message
+	query := user.homeQuery()
 
 	options.Model = message
 	query = postlistQueryBuilder(query, options, user) // handle following, followers, language, newer, older, between...
@@ -326,8 +333,11 @@ func (user *User) Pms(otherUser uint64, options PmsOptions) (*[]Pm, error) {
 	// build query in function of parameters
 	query = pmsQueryBuilder(query, options)
 
-	e := query.Scan(&pms)
-	return &pms, e
+	// an empty conversation is an empty list, not an error
+	if e := query.Scan(&pms); e != nil && !errors.Is(e, sql.ErrNoRows) {
+		return &pms, e
+	}
+	return &pms, nil
 }
 
 // Vote express a positive/negative preference for a post or comment.
@@ -341,10 +351,13 @@ func (user *User) Vote(message existingMessage, vote int8) (Vote, error) {
 		vote = -1
 	}
 
+	// A vote is identified by the message and the voter: the triggers of the vote tables set
+	// "to" to the author of the message (not to the owner of the board), and they turn the
+	// insertion of a second vote into an update and of a 0 vote into a delete.
 	var err error
 	switch message := message.(type) {
 	case *UserPost:
-		dbVote := UserPostVote{Hpid: message.ID(), From: user.ID(), To: message.To}
+		dbVote := UserPostVote{Hpid: message.ID(), From: user.ID()}
 		if vote == 0 {
 			err = Db().Delete(&dbVote)
 		} else {
@@ -359,7 +372,7 @@ func (user *User) Vote(message existingMessage, vote int8) (Vote, error) {
 		return &dbVote, err
 
 	case *ProjectPost:
-		dbVote := ProjectPostVote{Hpid: message.ID(), From: user.ID(), To: message.To}
+		dbVote := ProjectPostVote{Hpid: message.ID(), From: user.ID()}
 		if vote == 0 {
 			err = Db().Delete(&dbVote)
 		} else {
@@ -389,7 +402,7 @@ func (user *User) Vote(message existingMessage, vote int8) (Vote, error) {
 		return &dbVote, err
 
 	case *ProjectPostComment:
-		dbVote := ProjectPostCommentVote{Hcid: message.Hcid, From: user.ID(), To: message.To}
+		dbVote := ProjectPostCommentVote{Hcid: message.Hcid, From: user.ID()}
 		if vote == 0 {
 			err = Db().Delete(&dbVote)
 		} else {
@@ -412,24 +425,19 @@ func (user *User) Vote(message existingMessage, vote int8) (Vote, error) {
 
 // Conversations returns all the private conversations done by the user
 func (user *User) Conversations() (*[]Conversation, error) {
+	// One row per conversation: the last message (with its real sender and recipient),
+	// and to_read true when the conversation has messages to user still to be read.
 	var convList []Conversation
-	err := Db().Raw(`WITH conversations_with_duplicates AS (
-		SELECT DISTINCT ?::bigint AS me, otherid, MAX(times) as "time", to_read FROM (
-			SELECT MAX("time") AS times, "from" as otherid, to_read FROM pms WHERE "to" = ? GROUP BY "from", to_read
-			UNION
-			SELECT MAX("time") AS times, "to" as otherid, FALSE AS to_read FROM pms WHERE "from" = ? GROUP BY "to", to_read
-		) AS tmp GROUP BY otherid, to_read
-	)
-	SELECT c.me, c.otherid, p.message, MAX(c."time") AS t, c.to_read
-	FROM conversations_with_duplicates c
-	INNER JOIN pms p
-	ON c."time" = p."time" AND (
-		(c.me = p."from" AND c.otherid = p."to")
-		OR
-		(c.me = p."to" AND c.otherid = p."from")
-	)
-	GROUP BY c.me, c.otherid, p.message, c.to_read
-	ORDER BY to_read DESC, t DESC`, user.ID(), user.ID(), user.ID()).Scan(&convList)
+	err := Db().Raw(`SELECT p."from", p."to", p.message AS last_message, p."time", c.unread AS to_read
+	FROM (
+		SELECT CASE WHEN "from" = ? THEN "to" ELSE "from" END AS other,
+			MAX(pmid) AS last,
+			bool_or("to" = ? AND to_read) AS unread
+		FROM pms WHERE "from" = ? OR "to" = ?
+		GROUP BY other
+	) c
+	INNER JOIN pms p ON p.pmid = c.last
+	ORDER BY c.unread DESC, p."time" DESC`, user.ID(), user.ID(), user.ID(), user.ID()).Scan(&convList)
 	return &convList, err
 }
 

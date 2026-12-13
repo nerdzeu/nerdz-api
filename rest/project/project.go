@@ -495,7 +495,9 @@ func Info() echo.HandlerFunc {
 			return rest.InvalidScopeResponse("projects:read", c)
 		}
 		project := c.Get("project").(*nerdz.Project)
-		return rest.SelectFields(project.Info().GetTO(), c)
+		info := rest.GetProjectInfo(project)
+		info.Details = rest.GetProjectDetails(c.Get("me").(*nerdz.User), project)
+		return rest.SelectFields(info, c)
 	}
 }
 

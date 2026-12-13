@@ -29,6 +29,8 @@ ALTER TABLE public.push_devices OWNER TO nerdz;
 --    Each event is also published on the 'nerdz_notifications' channel as
 --      {"to": <user id>, "data": {...}}
 --    so a single listener (the API) can serve websockets and push notifications for everybody.
+--    The text of comments, posts, news and mentions travels with the event (as in the schema of
+--    nerdzeu/docker), so clients can show a preview of it.
 --    Messages are cut to 300 characters: pg_notify payloads must stay under 8000 bytes, and an
 --    oversized payload would make the INSERT that fired the trigger fail.
 CREATE OR REPLACE FUNCTION public.trigger_json_notification() RETURNS trigger
@@ -88,6 +90,10 @@ BEGIN
 
         SELECT pid INTO tmp FROM posts WHERE hpid = NEW.hpid;
         vals[6] := tmp;
+
+        keys[7] := 'message';
+        SELECT left(message, 300) INTO tmp FROM posts WHERE hpid = NEW.hpid;
+        vals[7] := tmp;
     ELSIF what = 'project_comment' THEN
         keys[5] := 'message';
         SELECT left(message, 300) INTO tmp FROM groups_comments
@@ -120,6 +126,10 @@ BEGIN
 
         keys[4] := 'timestamp';
         vals[4] := EXTRACT(EPOCH FROM NEW.time);
+
+        keys[5] := 'message';
+        SELECT left(message, 300) INTO tmp FROM groups_posts WHERE hpid = NEW.hpid;
+        vals[5] := tmp;
     ELSIF what = 'follower' THEN
         -- nothing to do, keys[0...4] are enough
         NULL;
@@ -136,6 +146,15 @@ BEGIN
 
         SELECT pid INTO tmp FROM posts WHERE hpid = NEW.u_hpid;
         vals[6] := tmp;
+
+        -- the mention is in the post or in a comment: the newest message of its author there
+        keys[7] := 'message';
+        SELECT left(m.message, 300) INTO tmp FROM (
+            SELECT message, "time" FROM posts WHERE hpid = NEW.u_hpid AND "from" = NEW."from"
+            UNION ALL
+            SELECT message, "time" FROM comments WHERE hpid = NEW.u_hpid AND "from" = NEW."from"
+        ) m ORDER BY m."time" DESC LIMIT 1;
+        vals[7] := tmp;
     ELSIF what = 'project_mention' THEN
         keys[5] := 'project';
         keys[6] := 'pid';
@@ -145,6 +164,14 @@ BEGIN
 
         SELECT pid INTO tmp FROM groups_posts WHERE hpid = NEW.g_hpid;
         vals[6] := tmp;
+
+        keys[7] := 'message';
+        SELECT left(m.message, 300) INTO tmp FROM (
+            SELECT message, "time" FROM groups_posts WHERE hpid = NEW.g_hpid AND "from" = NEW."from"
+            UNION ALL
+            SELECT message, "time" FROM groups_comments WHERE hpid = NEW.g_hpid AND "from" = NEW."from"
+        ) m ORDER BY m."time" DESC LIMIT 1;
+        vals[7] := tmp;
     ELSE
         RETURN NULL;
     END IF;

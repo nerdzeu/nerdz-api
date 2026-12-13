@@ -202,4 +202,3 @@ func Init(h *hub.Hub) {
 	sender.Start(h)
 	log.Infof("push notifications enabled for the Firebase project %s", sender.projectID)
 }
-

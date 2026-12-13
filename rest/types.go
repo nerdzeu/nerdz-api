@@ -92,7 +92,7 @@ type UserRelation struct {
 	// the current user whitelisted the user
 	Whitelisted bool `json:"whitelisted"`
 	// number of followers and of users followed
-	Followers int `json:"followers"`
+	Followers  int `json:"followers"`
 	Followings int `json:"followings"`
 }
 

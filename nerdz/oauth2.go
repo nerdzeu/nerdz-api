@@ -88,7 +88,7 @@ func (s *OAuth2Storage) SaveAuthorize(data *osin.AuthorizeData) error {
 	}
 
 	if err = s.isValidScope(data.Scope); err != nil {
-		return fmt.Errorf("Saving Authorize: " + err.Error())
+		return fmt.Errorf("saving authorize: %w", err)
 	}
 
 	d := &OAuth2AuthorizeData{
@@ -156,7 +156,7 @@ func (s *OAuth2Storage) SaveAccess(accessData *osin.AccessData) error {
 	}
 
 	if err = s.isValidScope(accessData.Scope); err != nil {
-		return fmt.Errorf("Saving Access: " + err.Error())
+		return fmt.Errorf("saving access: %w", err)
 	}
 
 	var accessDataIDPtr sql.NullInt64
@@ -333,10 +333,11 @@ func (s *OAuth2Storage) RemoveClient(id uint64) error {
 	return Db().Where(&OAuth2Client{ID: id}).Delete(OAuth2Client{})
 }
 
-// CreateClient creates a new OAuth2 Client
-func (s *OAuth2Storage) CreateClient(c osin.Client, name string) (*OAuth2Client, error) {
+// CreateClient creates a new OAuth2 Client that may ask for scope
+func (s *OAuth2Storage) CreateClient(c osin.Client, name, scope string) (*OAuth2Client, error) {
 	client := OAuth2Client{
 		Name:        name,
+		Scope:       scope,
 		RedirectURI: c.GetRedirectUri(),
 		Secret:      c.GetSecret(),
 		UserID:      c.GetUserData().(uint64),

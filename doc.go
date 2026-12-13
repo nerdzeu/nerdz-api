@@ -23,18 +23,18 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 //
 // there are no TOS at this moment, use at your own risk we take no responsibility
 //
-//	Schemes: https
-//	Host: api.nerdz.eu
-//  BasePath: /v1
-//  Version: 1
-//  License: AGPL http://www.gnu.org/licenses/
-//  Contact: Paolo Galeone<nessuno@nerdz.eu> https://www.nerdz.eu/nessuno.
+//		Schemes: https
+//		Host: api.nerdz.eu
+//	 BasePath: /v1
+//	 Version: 1
+//	 License: AGPL http://www.gnu.org/licenses/
+//	 Contact: Paolo Galeone<nessuno@nerdz.eu> https://www.nerdz.eu/nessuno.
 //
-//	Consumes:
-//		- application/json
+//		Consumes:
+//			- application/json
 //
-//  Produces:
-//		- application/json
+//	 Produces:
+//			- application/json
 //
 // swagger:meta
 package main

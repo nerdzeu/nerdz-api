@@ -150,7 +150,7 @@ func (user *User) Notifications(n int, before *time.Time, unreadOnly bool) ([]*N
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	ret := []*NotificationTO{}
 	grouped := make(map[string]*NotificationTO)
@@ -392,7 +392,7 @@ func PushDevices(userID uint64) ([]PushDevice, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var ret []PushDevice
 	for rows.Next() {
 		var d PushDevice

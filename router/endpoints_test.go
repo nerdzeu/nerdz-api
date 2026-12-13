@@ -19,7 +19,6 @@ package router_test
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -38,27 +37,6 @@ var e *echo.Echo
 var oauth *nerdz.OAuth2Storage
 
 var app1, app2 osin.Client
-
-func createOAuth2Client(app_name, secret, redirect_uri string, app_owner uint64) *nerdz.OAuth2Client {
-	create := &osin.DefaultClient{
-		Secret:      secret,
-		RedirectUri: redirect_uri,
-		UserData:    app_owner,
-	}
-	var client *nerdz.OAuth2Client
-	var err error
-	if client, err = oauth.CreateClient(create, app_name); err != nil {
-		panic(fmt.Sprintf("unable to create application %s: %s\n", app_name, err.Error()))
-	}
-
-	return client
-}
-
-func deleteOAuth2Client(client_id uint64) {
-	if e := oauth.RemoveClient(client_id); e != nil {
-		panic(e.Error())
-	}
-}
 
 func GETRequest(path, accessToken string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(echo.GET, path, nil)
@@ -79,7 +57,7 @@ func DELETERequest(path, accessToken string) *httptest.ResponseRecorder {
 func POSTRequest(path, accessToken, body string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(echo.POST, path, strings.NewReader(body))
 	req.Header.Set(echo.HeaderAuthorization, "Bearer "+accessToken)
-	req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSONCharsetUTF8)
+	req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
 	res := httptest.NewRecorder()
 	e.ServeHTTP(res, req)
 	return res
@@ -88,7 +66,7 @@ func POSTRequest(path, accessToken, body string) *httptest.ResponseRecorder {
 func PUTRequest(path, accessToken, body string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(echo.PUT, path, strings.NewReader(body))
 	req.Header.Set(echo.HeaderAuthorization, "Bearer "+accessToken)
-	req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSONCharsetUTF8)
+	req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
 	res := httptest.NewRecorder()
 	e.ServeHTTP(res, req)
 	return res
@@ -127,10 +105,7 @@ func init() {
 	// Initialize every route to test
 	e = router.Init(nerdz.Configuration.EnableLog)
 
-	// Create two test app for OAuth 2 request
-	//app1 = createOAuth2Client("app 1", "secret 1", "http://localhost/", uint64(1))
-	//app2 = createOAuth2Client("app 2", "secret 2", "http://localhost/", uint64(1))
-	// Get two test app
+	// the two OAuth2 clients of the test database
 	app1, _ = oauth.GetClient("1")
 	app2, _ = oauth.GetClient("2")
 }
@@ -491,7 +466,10 @@ func postCommentActions(t *testing.T, endpoint string) {
 		t.Fatalf("unable to decode received data: %v", err)
 	}
 
-	data := mapData["data"].(map[string]interface{})
+	data, ok := mapData["data"].(map[string]interface{})
+	if !ok {
+		t.Fatalf("Expected the created post, got %d: %v", res.Code, mapData)
+	}
 	if !strings.Contains(data["message"].(string), "POST TEST YEAH") {
 		t.Fatalf("Expected a message that contains POST TEST YEAH but got %s\n", data["message"].(string))
 	}
@@ -535,7 +513,7 @@ func postCommentActions(t *testing.T, endpoint string) {
 	// Delete the vote
 	res = POSTRequest(editEndpoint+"/votes", at.AccessToken, `{"vote": 0}`)
 	if res.Code != http.StatusOK {
-		t.Fatalf("Expected OK to delete the vote, but got status: %d", res.Code)
+		t.Fatalf("Expected OK to delete the vote, but got status: %d: %s", res.Code, res.Body.String())
 	}
 
 	// Downvote

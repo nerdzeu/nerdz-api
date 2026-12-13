@@ -1,5 +1,5 @@
-FROM golang:1.26 AS builder
-MAINTAINER Paolo Galeone <nessuno@nerdz.eu>
+FROM golang:1.27 AS builder
+LABEL maintainer="Paolo Galeone <nessuno@nerdz.eu>"
 
 WORKDIR /app
 
@@ -12,7 +12,7 @@ COPY . .
 
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build
 
-FROM gcr.io/distroless/base-debian12
+FROM gcr.io/distroless/base-debian13
 COPY --from=builder /app/nerdz-api /
 
 EXPOSE 8080

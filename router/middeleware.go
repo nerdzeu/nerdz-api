@@ -101,13 +101,19 @@ func authorization() echo.MiddlewareFunc {
 // following: if setted, requires posts from following users
 // followers: if setted, requires posts from followers users
 // lang: if setted to a supported language (nerdz.Configuration.Languages), requires
-//       posts in that language
+//
+//	posts in that language
+//
 // older: if setted to an existing hpid, requires posts older than the "older" value
 // olderType: if setted can be only "user" or "project". Represents a reference to the older hpid type
-//		used when fetching from a view, where hpid can be from posts or groups_posts
+//
+//	used when fetching from a view, where hpid can be from posts or groups_posts
+//
 // newer: if setted to an existing hpid, requires posts newer than the "newer" value7
 // newerType: if setted can be only "user" or "project". Represents a reference to the newer hpid type
-//		used when fetching from a view, where hpid can be from posts or groups_posts
+//
+//	used when fetching from a view, where hpid can be from posts or groups_posts
+//
 // n: if setted, define the number of posts to retrieve. Follows the nerdz.atMostPost rules
 func setPostlist() echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {

@@ -40,7 +40,7 @@ const VERSION = 1
 func Init(enableLog bool) *echo.Echo {
 	e := echo.New()
 	if enableLog {
-		e.Use(middleware.Logger())
+		e.Use(middleware.RequestLogger())
 	}
 	e.Pre(middleware.RemoveTrailingSlash())
 

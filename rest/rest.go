@@ -64,7 +64,7 @@ func sf(in interface{}, c echo.Context) (interface{}, error) {
 						}
 					}
 					if !found {
-						return nil, fmt.Errorf("Field %s does not exists", field)
+						return nil, fmt.Errorf("field %s does not exist", field)
 					}
 				}
 			}
@@ -85,7 +85,7 @@ func sf(in interface{}, c echo.Context) (interface{}, error) {
 			if m, e := sf(value.Index(i).Elem().Interface(), c); e == nil {
 				ret[i] = m
 			} else {
-				return nil, fmt.Errorf(`Error "%s" on field number %d`, e.Error(), i)
+				return nil, fmt.Errorf("field number %d: %w", i, e)
 			}
 		}
 		return &ret, nil
@@ -264,7 +264,7 @@ func Project(projectID string, c echo.Context) (*nerdz.Project, error) {
 		}); err != nil {
 			log.Errorf("Error while writing response: %s", err.Error())
 		}
-		return nil, errors.New(message)
+		return nil, errors.New("you can't see the required project")
 	}
 	return project, nil
 }

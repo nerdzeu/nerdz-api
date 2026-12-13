@@ -138,7 +138,7 @@ func (to *WhitelistTO) Original() *Whitelist {
 	return to.original
 }
 
-//UserFollowerTO represents the TO of UserFollower
+// UserFollowerTO represents the TO of UserFollower
 //
 // swagger:model
 type UserFollowerTO struct {

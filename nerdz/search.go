@@ -45,7 +45,7 @@ func (user *User) SearchUsers(q string, n int) []*User {
 		log.Errorf("SearchUsers: %s", err)
 		return nil
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var ret []*User
 	for rows.Next() {
 		var id uint64
@@ -74,7 +74,7 @@ func (user *User) SearchProjects(q string, n int) []*Project {
 		log.Errorf("SearchProjects: %s", err)
 		return nil
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var ret []*Project
 	for rows.Next() {
 		var id uint64
@@ -132,7 +132,7 @@ func (user *User) Bookmarks(n int, before *time.Time) ([]ExistingPost, []time.Ti
 	if err != nil {
 		return nil, nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var posts []ExistingPost
 	var times []time.Time
 	for rows.Next() {

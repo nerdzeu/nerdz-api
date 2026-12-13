@@ -24,52 +24,20 @@ In a first moment this could be really tedious, but this approach has a lot of b
 
 # Back-end tests
 
-Tests are based on [nerdz-test-db](https://github.com/nerdzeu/nerdz-test-db). If you want to run rests you must correctly setup this environment.
+The tests need a PostgreSQL server and a checkout of [nerdz.eu](https://github.com/nerdzeu/nerdz.eu)
+(the API reads its languages and templates). `ci/testdb.sh` creates the test database: the current
+NERDZ schema (from [nerdzeu/docker](https://github.com/nerdzeu/docker)), the migrations of this
+repository and the data of [nerdz-test-db](https://github.com/nerdzeu/nerdz-test-db). It writes the
+configuration file the tests read. `ci/test.sh` runs the tests, each package on a fresh copy of that
+database, since the tests change the data. From the root of the repository:
 
 ```sh
-cd ~/nerdz_env/
-git clone https://github.com/nerdzeu/nerdz-test-db.git
+docker run -d --name nerdz-api-test -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:5432:5432 postgres:13.2
+git clone --depth 1 https://github.com/nerdzeu/nerdz.eu _nerdz.eu
+ci/testdb.sh _nerdz.eu > /tmp/nerdz-api-test.json
+CONF_FILE=/tmp/nerdz-api-test.json ci/test.sh
 ```
 
-You don't need to do anything else in that folder.
-
-Come back here and properly setup your JSON configuration file in order to use a new test-db.
-
-Mine looks like:
-```json
-{
-    "DbUsername" : "test_db",
-    "DbPassword" : "test_db",
-    "DbName"     : "test_db",
-    "DbHost"     : "127.0.0.1",
-    "DbPort"     : 0,
-    "DbSSLMode"    : "disable",
-    "NERDZPath"  : "/home/paolo/nerdz_env/nerdz.eu/",
-    "NERDZHost"  : "local.nerdz.eu",
-    "EnableLog"  : true,
-    "Port"       : 9090,
-    "Scheme"     : "http",
-    "Host"       : "local.api.nerdz.eu"
-}
-```
-
-After that, configure the nvironment variables into `test_all.sh`.
-
-
-# Run the tests
-
-To run all the test, you need a working database. If you wanto to automatically create a new database, use `./test_all.sh`.
-
-If your nerdz-test-db is just ready thus you don't need to create a new one, you can lunch tests in these two ways:
-
-```sh
-CONF_FILE="/path/to/conf_file/conf_file_name" go test
-```
-
-If you want to see which queries are executed run tests with `EnableLog` parameter set to `true` 
-in the configuration file and using the verbose mode for the test tool:
-
-
-```sh
-CONF_FILE="/path/to/conf_file/conf_file_name" go test -v |less
-```
+`PGHOST`, `PGPORT`, `PGUSER` and `PGPASSWORD` select another server. To see the queries, set
+`EnableLog` to `true` in the configuration and pass `-v` (`ci/test.sh -v`). The CI runs the same
+scripts.

@@ -30,16 +30,16 @@ var db *igor.Database
 
 // This is the first method called. Parse the configuration file, populate the environment values and create the connection to the db
 func init() {
-	flag.Parse()
-	args := flag.Args()
-	envVar := os.Getenv("CONF_FILE")
-
-	var file string
-	if len(args) == 1 {
-		file = args[0]
-	} else if envVar != "" {
-		file = envVar
-	} else {
+	// CONF_FILE first: parsing the command line here, in a package init, would reject the
+	// flags of other programs that import the package, like the ones of go test
+	file := os.Getenv("CONF_FILE")
+	if file == "" {
+		flag.Parse()
+		if args := flag.Args(); len(args) == 1 {
+			file = args[0]
+		}
+	}
+	if file == "" {
 		panic(fmt.Sprintln("Configuration file is required.\nUse: CONF_FILE environment variable or cli args"))
 	}
 

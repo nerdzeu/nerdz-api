@@ -89,9 +89,9 @@ func TestComments(t *testing.T) {
 	}
 
 	comments = *userPost.Comments(nerdz.CommentlistOptions{
-		// Comments are fetched in inversed temporal order
-		Older: comments[0].ID(),
-		Newer: comments[3].ID() - 1,
+		// Comments come oldest first; Newer and Older are the bounds of a BETWEEN
+		Newer: comments[0].ID() + 1,
+		Older: comments[3].ID(),
 	})
 	if len(comments) != 3 {
 		t.Fatalf("Expected 3 comments, received: %d", len(comments))

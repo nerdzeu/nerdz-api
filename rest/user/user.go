@@ -582,7 +582,9 @@ func Info() echo.HandlerFunc {
 			return rest.InvalidScopeResponse("profile:read", c)
 		}
 		other := c.Get("other").(*nerdz.User)
-		return rest.SelectFields(rest.GetUserInfo(other), c)
+		info := rest.GetUserInfo(other)
+		info.Relation = rest.GetUserRelation(c.Get("me").(*nerdz.User), other)
+		return rest.SelectFields(info, c)
 	}
 }
 

@@ -1,5 +1,5 @@
 /*
-Copyright (C) 2016-2020 Paolo Galeone <nessuno@nerdz.eu>
+Copyright (C) 2016-2026 Paolo Galeone <nessuno@nerdz.eu>
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU Affero General Public License as published by
@@ -19,11 +19,11 @@ package stream
 
 import (
 	"net/http"
-	"strconv"
+	"time"
 
 	"github.com/labstack/echo/v4"
-	"github.com/labstack/gommon/log"
-	"github.com/nerdzeu/nerdz-api/nerdz"
+	"github.com/nerdzeu/nerdz-api/hub"
+	"github.com/nerdzeu/nerdz-api/rest"
 	"github.com/openshift/osin"
 	"golang.org/x/net/websocket"
 )
@@ -31,7 +31,8 @@ import (
 // swagger:route GET /stream/me/notifications stream me notifications GetStreamMeNotifications
 //
 // # Notifications is the route for the stream of notifications for the current user.
-// This is a WEBSOCKET endpoint.
+// This is a WEBSOCKET endpoint: every message is a JSON object {"data": {"type": ..., ...}}.
+// The server sends a {"data": {"type": "ping"}} message every 30 seconds.
 //
 //	Produces:
 //	- application/json
@@ -40,30 +41,42 @@ import (
 //		oauth: notifications:read
 func Notifications() echo.HandlerFunc {
 	return func(c echo.Context) error {
-		accessData := c.Get("accessData").(*osin.AccessData)
-		if accessData == nil {
+		accessData, ok := c.Get("accessData").(*osin.AccessData)
+		if !ok || accessData == nil {
 			return c.String(http.StatusInternalServerError, "Invalid authorization")
 		}
+		if !rest.IsGranted("notifications:read", c) {
+			return rest.InvalidScopeResponse("notifications:read", c)
+		}
+		userID := accessData.UserData.(uint64)
 
 		websocket.Server{Handler: websocket.Handler(func(ws *websocket.Conn) {
-			// Listen from notification sent on DB channel u<ID>
-			if err := nerdz.Db().Listen("u"+strconv.Itoa(int(accessData.UserData.(uint64))), func(payload ...string) {
-				if len(payload) == 1 {
-					if websocket.Message.Send(ws, payload[0]) != nil {
+			events, unsubscribe := hub.Default().Subscribe(userID)
+			defer unsubscribe()
+
+			// the client is not expected to send anything: a read error means it went away
+			closed := make(chan struct{})
+			go func() {
+				var m string
+				for websocket.Message.Receive(ws, &m) == nil {
+				}
+				close(closed)
+			}()
+
+			ping := time.NewTicker(30 * time.Second)
+			defer ping.Stop()
+			for {
+				select {
+				case ev := <-events:
+					if websocket.Message.Send(ws, ev.Payload()) != nil {
 						return
 					}
-				}
-			}); err != nil {
-				log.Errorf("Error listening to u%d: %s", accessData.UserData.(uint64), err.Error())
-				return
-			}
-
-			// try to read from client (we don't expect a message) to prevent websocket closing
-			for {
-				var m string
-				if websocket.Message.Receive(ws, &m) != nil {
-					// If here, client closed the connection
-					break
+				case <-ping.C:
+					if websocket.Message.Send(ws, `{"data": {"type": "ping"}}`) != nil {
+						return
+					}
+				case <-closed:
+					return
 				}
 			}
 		})}.ServeHTTP(c.Response(), c.Request())

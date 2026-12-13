@@ -161,13 +161,26 @@ func InvalidScopeResponse(requiredScope string, c echo.Context) error {
 	return errors.New(message)
 }
 
-// User extract "id" from the url parameter, parse it and returns
+// resolveID parses param as a numeric id. If param is not a number it is a name (username
+// or project name, case insensitive) and query, that has a single parameter, returns its id.
+func resolveID(param, query string) (uint64, error) {
+	if id, err := strconv.ParseUint(param, 10, 64); err == nil {
+		return id, nil
+	}
+	var id uint64
+	if err := nerdz.Db().DB().QueryRow(query, param).Scan(&id); err != nil {
+		return 0, fmt.Errorf("%s not found", param)
+	}
+	return id, nil
+}
+
+// User extract "id" (a numeric id or a username) from the url parameter, parse it and returns
 // the User if the "me" (in the context) user is allowed to see it.
 // Otherwise returns an error
 func User(userID string, c echo.Context) (*nerdz.User, error) {
 	var id uint64
 	var err error
-	if id, err = strconv.ParseUint(c.Param(userID), 10, 64); err != nil {
+	if id, err = resolveID(c.Param(userID), `SELECT counter FROM users WHERE lower(username) = lower($1)`); err != nil {
 		if e := c.JSON(http.StatusBadRequest, &Response{
 			HumanMessage: "Invalid user identifier specified",
 			Message:      err.Error(),
@@ -215,7 +228,7 @@ func User(userID string, c echo.Context) (*nerdz.User, error) {
 func Project(projectID string, c echo.Context) (*nerdz.Project, error) {
 	var id uint64
 	var e error
-	if id, e = strconv.ParseUint(c.Param(projectID), 10, 64); e != nil {
+	if id, e = resolveID(c.Param(projectID), `SELECT counter FROM groups WHERE lower(name) = lower($1)`); e != nil {
 		if err := c.JSON(http.StatusBadRequest, &Response{
 			HumanMessage: "Invalid project identifier specified",
 			Message:      e.Error(),
@@ -286,4 +299,38 @@ func GetProjectsInfo(projects []*nerdz.Project) (projectsInfo []*ProjectInfo) {
 		projectsInfo = append(projectsInfo, GetProjectInfo(u))
 	}
 	return
+}
+
+// GetUserRelation returns the relation between me and other
+func GetUserRelation(me, other *nerdz.User) *UserRelation {
+	followers := other.NumericFollowers()
+	return &UserRelation{
+		Following:   utils.InSlice(me.ID(), followers),
+		Follower:    utils.InSlice(other.ID(), me.NumericFollowers()),
+		Blacklisted: utils.InSlice(other.ID(), me.NumericBlacklist()),
+		Whitelisted: utils.InSlice(other.ID(), me.NumericWhitelist()),
+		Followers:   len(followers),
+		Followings:  len(other.NumericUserFollowing()),
+	}
+}
+
+// GetProjectDetails returns the details of project as seen by me
+func GetProjectDetails(me *nerdz.User, project *nerdz.Project) *ProjectDetails {
+	followers := project.NumericFollowers()
+	members := project.NumericMembers()
+	return &ProjectDetails{
+		Description:  project.Description,
+		Goal:         project.Goal,
+		Website:      project.Website.String,
+		Photo:        project.Photo.String,
+		Private:      project.Private,
+		Visible:      project.Visible,
+		Open:         project.Open,
+		CreationTime: project.CreationTime,
+		Members:      len(members),
+		Followers:    len(followers),
+		Following:    utils.InSlice(me.ID(), followers),
+		Member:       utils.InSlice(me.ID(), members),
+		Owner:        project.NumericOwner() == me.ID(),
+	}
 }

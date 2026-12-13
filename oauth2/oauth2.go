@@ -45,13 +45,13 @@ func Authorize() echo.HandlerFunc {
 
 		if ar := oauth.HandleAuthorizeRequest(resp, c.Request()); ar != nil {
 			if c.QueryParam("authorized") == "" || c.QueryParam("authorized_code") == "" {
-				return c.Redirect(http.StatusFound, fmt.Sprintf("%s/oauth2/authorize.php?client_id=%s&response_type=%s&redirect_uri=%s&scope=%s&state=%s",
-					nerdz.Configuration.NERDZURL().String(),
-					url.QueryEscape(c.QueryParam("client_id")),
-					url.QueryEscape(c.QueryParam("response_type")),
-					url.QueryEscape(c.QueryParam("redirect_uri")),
-					url.QueryEscape(c.QueryParam("scope")),
-					url.QueryEscape(c.QueryParam("state"))))
+				// The user approves the request on the website, that sends it back here with
+				// the authorized and authorized_code parameters
+				params := url.Values{}
+				for _, p := range []string{"client_id", "response_type", "redirect_uri", "scope", "state", "code_challenge", "code_challenge_method"} {
+					params.Set(p, c.QueryParam(p))
+				}
+				return c.Redirect(http.StatusFound, nerdz.Configuration.NERDZURL().String()+"/oauth2/authorize.php?"+params.Encode())
 			} else {
 				var e error
 				var userID uint64

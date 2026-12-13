@@ -301,7 +301,7 @@ type PostTO struct {
 	ToInfo         *InfoTO   `json:"to"`
 	Rate           int       `json:"rate"`
 	RevisionsCount uint8     `json:"revisions"`
-	CommentsCount  uint8     `json:"comments"`
+	CommentsCount  uint64    `json:"comments"`
 	BookmarksCount uint8     `json:"bookmarkers"`
 	LurkersCount   uint8     `json:"lurkers"`
 	URL            string    `json:"url"`
@@ -312,6 +312,10 @@ type PostTO struct {
 	CanLurk        bool      `json:"canLurk"`
 	CanEdit        bool      `json:"canEdit"`
 	CanDelete      bool      `json:"canDelete"`
+	// Vote is the vote of the current user: -1, 0 or 1
+	Vote int8 `json:"vote"`
+	// Locked is true when the current user does not receive notifications for this post
+	Locked bool `json:"locked"`
 }
 
 // Original returns the original object of the TO
@@ -389,6 +393,10 @@ type UserPostCommentTO struct {
 	Timestamp int64     `json:"timestamp"`
 	CanEdit   bool      `json:"canEdit"`
 	CanDelete bool      `json:"canDelete"`
+	// Rate is the sum of the votes
+	Rate int `json:"rate"`
+	// Vote is the vote of the current user: -1, 0 or 1
+	Vote int8 `json:"vote"`
 }
 
 // Original returns the original object of the TO
@@ -599,6 +607,10 @@ type ProjectPostCommentTO struct {
 	Timestamp int64     `json:"timestamp"`
 	CanEdit   bool      `json:"canEdit"`
 	CanDelete bool      `json:"canDelete"`
+	// Rate is the sum of the votes
+	Rate int `json:"rate"`
+	// Vote is the vote of the current user: -1, 0 or 1
+	Vote int8 `json:"vote"`
 }
 
 // Original returns the original object of the TO

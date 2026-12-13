@@ -1,0 +1,336 @@
+/*
+Copyright (C) 2016-2026 Paolo Galeone <nessuno@nerdz.eu>
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+package nerdz
+
+import (
+	"database/sql"
+	"strconv"
+	"time"
+)
+
+// Notification types, the same names used by the real time notifications
+const (
+	NotificationUserComment    = "user_comment"
+	NotificationProjectComment = "project_comment"
+	NotificationUserPost       = "user_post"
+	NotificationProjectPost    = "project_post"
+	NotificationFollower       = "follower"
+	NotificationProjectFollow  = "project_follower"
+	NotificationProjectMember  = "project_member"
+	NotificationProjectOwner   = "project_owner"
+	NotificationUserMention    = "user_mention"
+	NotificationProjectMention = "project_mention"
+)
+
+// NotificationUserTO is the user that generated a notification
+//
+// swagger:model
+type NotificationUserTO struct {
+	ID       uint64 `json:"id"`
+	Username string `json:"username"`
+}
+
+// NotificationBoardTO is the board (profile or project) a notification refers to
+//
+// swagger:model
+type NotificationBoardTO struct {
+	// user or project
+	Type string `json:"type"`
+	ID   uint64 `json:"id"`
+	Name string `json:"name"`
+}
+
+// NotificationTO is a notification of the current user.
+// Comments on the same post are grouped: From is the last user that commented,
+// Count the number of comments and Others the other users that commented.
+//
+// swagger:model
+type NotificationTO struct {
+	Type      string               `json:"type"`
+	From      *NotificationUserTO  `json:"from"`
+	Board     *NotificationBoardTO `json:"board"`
+	Pid       uint64               `json:"pid,omitempty"`
+	Hpid      uint64               `json:"hpid,omitempty"`
+	Time      time.Time            `json:"time"`
+	Timestamp int64                `json:"timestamp"`
+	Read      bool                 `json:"read"`
+	Count     int                  `json:"count"`
+	Others    []string             `json:"others"`
+}
+
+// NotificationCountTO is the number of unread notifications and conversations
+//
+// swagger:model
+type NotificationCountTO struct {
+	Notifications int64 `json:"notifications"`
+	Pms           int64 `json:"pms"`
+}
+
+// notificationsQuery selects the notifications of $1, newest first.
+// Columns: type, from id, from username, board type, board id, board name, pid, hpid, time, unread
+const notificationsQuery = `
+WITH n AS (
+    SELECT 'user_comment' AS type, n."from" AS from_id, p."to" AS board_id, p.pid, n.hpid, n."time", n.to_notify
+    FROM comments_notify n JOIN posts p ON p.hpid = n.hpid WHERE n."to" = $1
+    UNION ALL
+    SELECT 'project_comment', n."from", p."to", p.pid, n.hpid, n."time", n.to_notify
+    FROM groups_comments_notify n JOIN groups_posts p ON p.hpid = n.hpid WHERE n."to" = $1
+    UNION ALL
+    SELECT 'user_post', n."from", p."to", p.pid, n.hpid, n."time", n.to_notify
+    FROM posts_notify n JOIN posts p ON p.hpid = n.hpid WHERE n."to" = $1
+    UNION ALL
+    SELECT 'project_post', p."from", n."from", p.pid, n.hpid, n."time", n.to_notify
+    FROM groups_notify n JOIN groups_posts p ON p.hpid = n.hpid WHERE n."to" = $1
+    UNION ALL
+    SELECT 'follower', f."from", f."to", NULL, NULL, f."time", f.to_notify
+    FROM followers f WHERE f."to" = $1
+    UNION ALL
+    SELECT 'project_follower', f."from", f."to", NULL, NULL, f."time", f.to_notify
+    FROM groups_followers f WHERE f."to" IN (SELECT "to" FROM groups_owners WHERE "from" = $1)
+    UNION ALL
+    SELECT 'project_member', (SELECT o."from" FROM groups_owners o WHERE o."to" = m."to" LIMIT 1), m."to", NULL, NULL, m."time", m.to_notify
+    FROM groups_members m WHERE m."from" = $1
+    UNION ALL
+    SELECT 'project_owner', o."from", o."to", NULL, NULL, o."time", o.to_notify
+    FROM groups_owners o WHERE o."from" = $1 AND o.to_notify
+    UNION ALL
+    SELECT 'user_mention', m."from", p."to", p.pid, m.u_hpid, m."time", m.to_notify
+    FROM mentions m JOIN posts p ON p.hpid = m.u_hpid WHERE m."to" = $1
+    UNION ALL
+    SELECT 'project_mention', m."from", p."to", p.pid, m.g_hpid, m."time", m.to_notify
+    FROM mentions m JOIN groups_posts p ON p.hpid = m.g_hpid WHERE m."to" = $1
+)
+SELECT n.type, COALESCE(n.from_id, 0), COALESCE(u.username, ''),
+    CASE WHEN n.type LIKE 'project%' THEN 'project' ELSE 'user' END,
+    n.board_id,
+    COALESCE(CASE WHEN n.type LIKE 'project%' THEN g.name ELSE bu.username END, ''),
+    COALESCE(n.pid, 0), COALESCE(n.hpid, 0), n."time", n.to_notify
+FROM n
+LEFT JOIN users u ON u.counter = n.from_id
+LEFT JOIN groups g ON n.type LIKE 'project%' AND g.counter = n.board_id
+LEFT JOIN users bu ON n.type NOT LIKE 'project%' AND bu.counter = n.board_id
+WHERE ($2::timestamp IS NULL OR n."time" < $2)
+ORDER BY n."time" DESC
+LIMIT $3`
+
+// Notifications returns at most n notifications of the user, older than before (if not nil),
+// newest first. When unreadOnly is true only the unread ones are returned.
+func (user *User) Notifications(n int, before *time.Time, unreadOnly bool) ([]*NotificationTO, error) {
+	if n <= 0 || n > 100 {
+		n = 30
+	}
+	var beforeArg interface{}
+	if before != nil {
+		beforeArg = *before
+	}
+	// comments are grouped by post: fetch more rows than needed
+	rows, err := Db().DB().Query(notificationsQuery, user.ID(), beforeArg, n*10)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	ret := []*NotificationTO{}
+	grouped := make(map[string]*NotificationTO)
+	for rows.Next() {
+		var t, fromName, boardType, boardName string
+		var fromID, boardID, pid, hpid uint64
+		var when time.Time
+		var unread bool
+		if err = rows.Scan(&t, &fromID, &fromName, &boardType, &boardID, &boardName, &pid, &hpid, &when, &unread); err != nil {
+			return nil, err
+		}
+		if unreadOnly && !unread {
+			continue
+		}
+		if t == NotificationUserComment || t == NotificationProjectComment {
+			key := t + ":" + strconv.FormatUint(hpid, 10)
+			if g, ok := grouped[key]; ok {
+				g.Count++
+				g.Read = g.Read && !unread
+				if fromName != g.From.Username && !contains(g.Others, fromName) {
+					g.Others = append(g.Others, fromName)
+				}
+				continue
+			}
+			if len(ret) >= n {
+				continue
+			}
+			notification := newNotification(t, fromID, fromName, boardType, boardID, boardName, pid, hpid, when, unread)
+			grouped[key] = notification
+			ret = append(ret, notification)
+			continue
+		}
+		if len(ret) >= n {
+			continue
+		}
+		ret = append(ret, newNotification(t, fromID, fromName, boardType, boardID, boardName, pid, hpid, when, unread))
+	}
+	return ret, rows.Err()
+}
+
+func newNotification(t string, fromID uint64, fromName, boardType string, boardID uint64, boardName string, pid, hpid uint64, when time.Time, unread bool) *NotificationTO {
+	var from *NotificationUserTO
+	if fromID != 0 {
+		from = &NotificationUserTO{ID: fromID, Username: fromName}
+	}
+	return &NotificationTO{
+		Type:      t,
+		From:      from,
+		Board:     &NotificationBoardTO{Type: boardType, ID: boardID, Name: boardName},
+		Pid:       pid,
+		Hpid:      hpid,
+		Time:      when,
+		Timestamp: when.Unix(),
+		Read:      !unread,
+		Count:     1,
+		Others:    []string{},
+	}
+}
+
+// NotificationCount returns the number of unread notifications (comments grouped by post,
+// like the website does) and of conversations with unread messages
+func (user *User) NotificationCount() (*NotificationCountTO, error) {
+	var ret NotificationCountTO
+	err := Db().DB().QueryRow(`SELECT
+        (SELECT COUNT(DISTINCT hpid) FROM comments_notify WHERE "to" = $1 AND to_notify) +
+        (SELECT COUNT(DISTINCT hpid) FROM groups_comments_notify WHERE "to" = $1 AND to_notify) +
+        (SELECT COUNT(*) FROM posts_notify WHERE "to" = $1 AND to_notify) +
+        (SELECT COUNT(*) FROM groups_notify WHERE "to" = $1 AND to_notify) +
+        (SELECT COUNT(*) FROM followers WHERE "to" = $1 AND to_notify) +
+        (SELECT COUNT(*) FROM groups_followers WHERE to_notify AND "to" IN (SELECT "to" FROM groups_owners WHERE "from" = $1)) +
+        (SELECT COUNT(*) FROM groups_members WHERE "from" = $1 AND to_notify) +
+        (SELECT COUNT(*) FROM groups_owners WHERE "from" = $1 AND to_notify) +
+        (SELECT COUNT(*) FROM mentions WHERE "to" = $1 AND to_notify),
+        (SELECT COUNT(DISTINCT "from") FROM pms WHERE "to" = $1 AND to_read)`, user.ID()).Scan(&ret.Notifications, &ret.Pms)
+	return &ret, err
+}
+
+// MarkNotificationsRead marks every notification as read
+func (user *User) MarkNotificationsRead() error {
+	tx, err := Db().DB().Begin()
+	if err != nil {
+		return err
+	}
+	for _, q := range []string{
+		`UPDATE comments_notify SET to_notify = FALSE WHERE "to" = $1 AND to_notify`,
+		`UPDATE groups_comments_notify SET to_notify = FALSE WHERE "to" = $1 AND to_notify`,
+		`UPDATE posts_notify SET to_notify = FALSE WHERE "to" = $1 AND to_notify`,
+		`UPDATE groups_notify SET to_notify = FALSE WHERE "to" = $1 AND to_notify`,
+		`UPDATE followers SET to_notify = FALSE WHERE "to" = $1 AND to_notify`,
+		`UPDATE groups_followers SET to_notify = FALSE WHERE to_notify AND "to" IN (SELECT "to" FROM groups_owners WHERE "from" = $1)`,
+		`UPDATE groups_members SET to_notify = FALSE WHERE "from" = $1 AND to_notify`,
+		`UPDATE groups_owners SET to_notify = FALSE WHERE "from" = $1 AND to_notify`,
+		`UPDATE mentions SET to_notify = FALSE WHERE "to" = $1 AND to_notify`,
+	} {
+		if _, err = tx.Exec(q, user.ID()); err != nil {
+			_ = tx.Rollback()
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// MarkPostNotificationsRead marks as read the notifications about a post
+// (comments, new post on the board, mentions)
+func (user *User) MarkPostNotificationsRead(hpid uint64, project bool) error {
+	queries := []string{
+		`UPDATE comments_notify SET to_notify = FALSE WHERE "to" = $1 AND hpid = $2 AND to_notify`,
+		`UPDATE posts_notify SET to_notify = FALSE WHERE "to" = $1 AND hpid = $2 AND to_notify`,
+		`UPDATE mentions SET to_notify = FALSE WHERE "to" = $1 AND u_hpid = $2 AND to_notify`,
+	}
+	if project {
+		queries = []string{
+			`UPDATE groups_comments_notify SET to_notify = FALSE WHERE "to" = $1 AND hpid = $2 AND to_notify`,
+			`UPDATE groups_notify SET to_notify = FALSE WHERE "to" = $1 AND hpid = $2 AND to_notify`,
+			`UPDATE mentions SET to_notify = FALSE WHERE "to" = $1 AND g_hpid = $2 AND to_notify`,
+		}
+	}
+	for _, q := range queries {
+		if _, err := Db().DB().Exec(q, user.ID(), hpid); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// MarkConversationRead marks as read the private messages other sent to the user
+func (user *User) MarkConversationRead(other uint64) error {
+	_, err := Db().DB().Exec(`UPDATE pms SET to_read = FALSE WHERE "to" = $1 AND "from" = $2 AND to_read`, user.ID(), other)
+	return err
+}
+
+// PushDevice is a device that receives push notifications
+//
+// swagger:model
+type PushDevice struct {
+	Token    string `json:"token"`
+	Platform string `json:"platform"`
+}
+
+// RegisterPushDevice associates the push token to the user (moving it from another user,
+// if the device changed account)
+func (user *User) RegisterPushDevice(clientID uint64, token, platform string) error {
+	var client sql.NullInt64
+	if clientID != 0 {
+		client.Int64, client.Valid = int64(clientID), true
+	}
+	_, err := Db().DB().Exec(`INSERT INTO push_devices(user_id, client_id, token, platform) VALUES ($1, $2, $3, $4)
+        ON CONFLICT (token) DO UPDATE SET user_id = EXCLUDED.user_id, client_id = EXCLUDED.client_id,
+        platform = EXCLUDED.platform, last_seen = timezone('utc'::text, now())`, user.ID(), client, token, platform)
+	return err
+}
+
+// UnregisterPushDevice removes the push token of the user
+func (user *User) UnregisterPushDevice(token string) error {
+	_, err := Db().DB().Exec(`DELETE FROM push_devices WHERE user_id = $1 AND token = $2`, user.ID(), token)
+	return err
+}
+
+// PushDevices returns the push tokens of the user with id userID
+func PushDevices(userID uint64) ([]PushDevice, error) {
+	rows, err := Db().DB().Query(`SELECT token, platform FROM push_devices WHERE user_id = $1`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ret []PushDevice
+	for rows.Next() {
+		var d PushDevice
+		if err = rows.Scan(&d.Token, &d.Platform); err != nil {
+			return nil, err
+		}
+		ret = append(ret, d)
+	}
+	return ret, rows.Err()
+}
+
+// DeletePushDevice removes a token that the push service reported as no longer valid
+func DeletePushDevice(token string) error {
+	_, err := Db().DB().Exec(`DELETE FROM push_devices WHERE token = $1`, token)
+	return err
+}
+
+func contains(s []string, v string) bool {
+	for _, e := range s {
+		if e == v {
+			return true
+		}
+	}
+	return false
+}

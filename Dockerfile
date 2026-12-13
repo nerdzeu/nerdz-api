@@ -1,4 +1,4 @@
-FROM golang:1.22 as builder
+FROM golang:1.26 AS builder
 MAINTAINER Paolo Galeone <nessuno@nerdz.eu>
 
 WORKDIR /app

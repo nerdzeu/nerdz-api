@@ -23,12 +23,24 @@ import (
 
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
+	"github.com/nerdzeu/nerdz-api/hub"
 	"github.com/nerdzeu/nerdz-api/nerdz"
+	"github.com/nerdzeu/nerdz-api/push"
 	"github.com/nerdzeu/nerdz-api/router"
 	"github.com/rs/cors"
 )
 
 func main() {
+	// Real time notifications: websockets and push notifications
+	connectionString, err := nerdz.Configuration.ConnectionString()
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err = hub.Default().Start(connectionString); err != nil {
+		log.Fatal(err)
+	}
+	push.Init(hub.Default())
+
 	// Initialize routes
 	r := router.Init(nerdz.Configuration.EnableLog)
 	// Enable CORS globally

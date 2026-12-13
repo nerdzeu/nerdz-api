@@ -21,6 +21,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/galeone/igor"
 	"net/mail"
 	"net/url"
 	"reflect"
@@ -285,11 +286,10 @@ func (user *User) UserHome(options PostlistOptions) *[]UserPost {
 	return &posts
 }
 
-// Home returns a slice of Post representing the user home. Posts are
-// filtered by specified options.
-func (user *User) Home(options PostlistOptions) *[]Message {
+// homeQuery returns the query of the posts (from users and projects) the user can see
+func (user *User) homeQuery() *igor.Database {
 	var message Message
-	query := Db().
+	return Db().
 		CTE(`WITH blist AS (SELECT "to" FROM blacklist WHERE "from" = ?)`, user.ID()). // WITH cte
 		Table(message.TableName()).                                                    // select * from messages
 		Where(`"from" NOT IN (SELECT * FROM blist) AND
@@ -306,6 +306,13 @@ func (user *User) Home(options PostlistOptions) *[]Message {
 		)
 		END`, user.ID()).
 		Order("time DESC")
+}
+
+// Home returns a slice of Post representing the user home. Posts are
+// filtered by specified options.
+func (user *User) Home(options PostlistOptions) *[]Message {
+	var message Message
+	query := user.homeQuery()
 
 	options.Model = message
 	query = postlistQueryBuilder(query, options, user) // handle following, followers, language, newer, older, between...

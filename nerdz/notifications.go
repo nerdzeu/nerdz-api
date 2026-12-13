@@ -21,6 +21,8 @@ import (
 	"database/sql"
 	"strconv"
 	"time"
+
+	"github.com/nerdzeu/nerdz-api/utils"
 )
 
 // Notification types, the same names used by the real time notifications
@@ -71,6 +73,11 @@ type NotificationTO struct {
 	Read      bool                 `json:"read"`
 	Count     int                  `json:"count"`
 	Others    []string             `json:"others"`
+	// Preview is the text the notification is about, as plain text: the post, the newest
+	// comment by someone else (PreviewFrom names its author) or the message with the mention.
+	// Empty for the notifications that are not about a post.
+	Preview     string `json:"preview"`
+	PreviewFrom string `json:"previewFrom,omitempty"`
 }
 
 // NotificationCountTO is the number of unread notifications and conversations
@@ -181,7 +188,60 @@ func (user *User) Notifications(n int, before *time.Time, unreadOnly bool) ([]*N
 		}
 		ret = append(ret, newNotification(t, fromID, fromName, boardType, boardID, boardName, pid, hpid, when, unread))
 	}
-	return ret, rows.Err()
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+	for _, notification := range ret {
+		if err = user.setPreview(notification); err != nil {
+			return nil, err
+		}
+	}
+	return ret, nil
+}
+
+// setPreview sets the preview of a notification about a post, like the website does
+func (user *User) setPreview(n *NotificationTO) error {
+	if n.Hpid == 0 {
+		return nil
+	}
+	posts, comments := "posts", "comments"
+	if n.Board != nil && n.Board.Type == "project" {
+		posts, comments = "groups_posts", "groups_comments"
+	}
+	var message, author string
+	var err error
+	switch n.Type {
+	case NotificationUserComment, NotificationProjectComment:
+		// the newest comment that is not the user's
+		err = Db().DB().QueryRow(`SELECT c.message, u.username FROM `+comments+` c JOIN users u ON u.counter = c."from"
+            WHERE c.hpid = $1 AND c."from" <> $2 ORDER BY c.hcid DESC LIMIT 1`, n.Hpid, user.ID()).Scan(&message, &author)
+	case NotificationUserPost, NotificationProjectPost:
+		err = Db().DB().QueryRow(`SELECT message FROM `+posts+` WHERE hpid = $1`, n.Hpid).Scan(&message)
+	case NotificationUserMention, NotificationProjectMention:
+		if n.From == nil {
+			return nil
+		}
+		// the newest comment of the author of the mention that names the user, or the post
+		err = Db().DB().QueryRow(`SELECT message FROM `+comments+`
+            WHERE hpid = $1 AND "from" = $2 AND POSITION(LOWER($3) IN LOWER(message)) > 0
+            ORDER BY hcid DESC LIMIT 1`, n.Hpid, n.From.ID, "[user]"+user.Username+"[/user]").Scan(&message)
+		if err == sql.ErrNoRows {
+			err = Db().DB().QueryRow(`SELECT message FROM `+posts+` WHERE hpid = $1 AND "from" = $2`, n.Hpid, n.From.ID).Scan(&message)
+		}
+	default:
+		return nil
+	}
+	if err == sql.ErrNoRows {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	n.Preview = utils.Preview(message)
+	if n.Preview != "" {
+		n.PreviewFrom = author
+	}
+	return nil
 }
 
 func newNotification(t string, fromID uint64, fromName, boardType string, boardID uint64, boardName string, pid, hpid uint64, when time.Time, unread bool) *NotificationTO {
@@ -270,6 +330,27 @@ func (user *User) MarkPostNotificationsRead(hpid uint64, project bool) error {
 		}
 	}
 	return nil
+}
+
+// MarkNotificationRead marks as read one notification that is not about a post, as the website
+// does: a follower (from), a follower of a project the user owns (from, to), the membership
+// or the ownership of a project (to). It returns false for an unknown type.
+func (user *User) MarkNotificationRead(t string, from, to uint64) (bool, error) {
+	var err error
+	switch t {
+	case NotificationFollower:
+		_, err = Db().DB().Exec(`UPDATE followers SET to_notify = FALSE WHERE "to" = $1 AND "from" = $2 AND to_notify`, user.ID(), from)
+	case NotificationProjectFollow:
+		_, err = Db().DB().Exec(`UPDATE groups_followers SET to_notify = FALSE WHERE "from" = $2 AND "to" = $3 AND to_notify
+            AND "to" IN (SELECT "to" FROM groups_owners WHERE "from" = $1)`, user.ID(), from, to)
+	case NotificationProjectMember:
+		_, err = Db().DB().Exec(`UPDATE groups_members SET to_notify = FALSE WHERE "from" = $1 AND "to" = $2 AND to_notify`, user.ID(), to)
+	case NotificationProjectOwner:
+		_, err = Db().DB().Exec(`UPDATE groups_owners SET to_notify = FALSE WHERE "from" = $1 AND "to" = $2 AND to_notify`, user.ID(), to)
+	default:
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // MarkConversationRead marks as read the private messages other sent to the user

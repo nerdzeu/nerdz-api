@@ -122,8 +122,11 @@ func ReadNotifications() echo.HandlerFunc {
 
 	// swagger:route POST /me/notifications/read me notifications PostMeNotificationsRead
 	//
-	// Marks the notifications as read: all of them, or only the ones of a post when the
-	// body is {"hpid": <hpid>, "type": "user" | "project"}
+	// Marks the notifications as read: all of them, the ones of a post when the body is
+	// {"hpid": <hpid>, "type": "user" | "project"} (comments, the post and the mentions are
+	// read together, as they lead to the same page), or one notification that is not about a
+	// post when the body is {"type": <notification type>, "from": <id>, "to": <id>}: from is
+	// the follower, to the project. The answer is the new count.
 	//
 	//	Consumes:
 	//	- application/json
@@ -143,13 +146,21 @@ func ReadNotifications() echo.HandlerFunc {
 		var body struct {
 			Hpid uint64 `json:"hpid"`
 			Type string `json:"type"`
+			From uint64 `json:"from"`
+			To   uint64 `json:"to"`
 		}
 		_ = c.Bind(&body)
 		me := c.Get("me").(*nerdz.User)
 		var err error
-		if body.Hpid != 0 {
-			err = me.MarkPostNotificationsRead(body.Hpid, body.Type == "project")
-		} else {
+		switch {
+		case body.Hpid != 0:
+			err = me.MarkPostNotificationsRead(body.Hpid, body.Type == "project" || strings.HasPrefix(body.Type, "project_"))
+		case body.Type != "":
+			var known bool
+			if known, err = me.MarkNotificationRead(body.Type, body.From, body.To); err == nil && !known {
+				return fail(c, http.StatusBadRequest, "unknown notification type "+body.Type)
+			}
+		default:
 			err = me.MarkNotificationsRead()
 		}
 		if err != nil {

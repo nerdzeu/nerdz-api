@@ -24,16 +24,15 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"html"
 	"io"
 	"net/http"
 	"os"
-	"regexp"
 	"strings"
 
 	"github.com/labstack/gommon/log"
 	"github.com/nerdzeu/nerdz-api/hub"
 	"github.com/nerdzeu/nerdz-api/nerdz"
+	"github.com/nerdzeu/nerdz-api/utils"
 	"golang.org/x/oauth2/google"
 )
 
@@ -147,16 +146,17 @@ func (s *Sender) send(token, title, body string, data map[string]string) error {
 	return fmt.Errorf("fcm answered %d: %s", resp.StatusCode, answer)
 }
 
-var bbcode = regexp.MustCompile(`\[/?[a-zA-Z0-9]+(=[^\]]*)?\]`)
-
-// Plain returns the text of a NERDZ message: no BBCode, no HTML entities, at most 200 runes
+// Plain returns the preview of a NERDZ message, as the notification list shows it
 func Plain(message string) string {
-	s := html.UnescapeString(bbcode.ReplaceAllString(message, ""))
-	s = strings.Join(strings.Fields(s), " ")
-	if r := []rune(s); len(r) > 200 {
-		s = string(r[:199]) + "…"
+	return utils.Preview(message)
+}
+
+// or returns the preview of message, or fallback when there is no text to show
+func or(message, fallback string) string {
+	if p := Plain(message); p != "" {
+		return p
 	}
-	return s
+	return fallback
 }
 
 // Text returns title and body of the notification described by data
@@ -168,9 +168,9 @@ func Text(data map[string]string) (title, body string) {
 	case nerdz.NotificationProjectComment:
 		return user + " commented in " + data["project"], Plain(data["message"])
 	case nerdz.NotificationUserPost:
-		return "New post", user + " wrote on your profile"
+		return user + " wrote on your profile", or(data["message"], user+" wrote on your profile")
 	case nerdz.NotificationProjectPost:
-		return "New post in " + data["project"], user + " wrote in " + data["project"]
+		return "New post in " + data["project"], or(data["message"], user+" wrote in "+data["project"])
 	case nerdz.NotificationFollower:
 		return "New follower", user + " is following you"
 	case nerdz.NotificationProjectFollow:
@@ -180,7 +180,7 @@ func Text(data map[string]string) (title, body string) {
 	case nerdz.NotificationProjectOwner:
 		return data["project"], "You are now the owner of " + data["project"]
 	case nerdz.NotificationUserMention, nerdz.NotificationProjectMention:
-		return "New mention", user + " mentioned you"
+		return user + " mentioned you", or(data["message"], user+" mentioned you")
 	case "pm":
 		return user, Plain(data["message"])
 	}

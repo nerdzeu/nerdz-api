@@ -30,6 +30,7 @@ jobs:
         with:
           repository: nerdzeu/nerdz.eu
           path: _nerdz.eu
+          submodules: true
       - name: Test database
         run: ci/testdb.sh _nerdz.eu > "$RUNNER_TEMP/conf.json"
       - name: Test

@@ -33,7 +33,7 @@ database, since the tests change the data. From the root of the repository:
 
 ```sh
 docker run -d --name nerdz-api-test -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:5432:5432 postgres:13.2
-git clone --depth 1 https://github.com/nerdzeu/nerdz.eu _nerdz.eu
+git clone --depth 1 --recurse-submodules https://github.com/nerdzeu/nerdz.eu _nerdz.eu
 ci/testdb.sh _nerdz.eu > /tmp/nerdz-api-test.json
 CONF_FILE=/tmp/nerdz-api-test.json ci/test.sh
 ```

@@ -333,8 +333,11 @@ func (user *User) Pms(otherUser uint64, options PmsOptions) (*[]Pm, error) {
 	// build query in function of parameters
 	query = pmsQueryBuilder(query, options)
 
-	e := query.Scan(&pms)
-	return &pms, e
+	// an empty conversation is an empty list, not an error
+	if e := query.Scan(&pms); e != nil && !errors.Is(e, sql.ErrNoRows) {
+		return &pms, e
+	}
+	return &pms, nil
 }
 
 // Vote express a positive/negative preference for a post or comment.
@@ -348,10 +351,13 @@ func (user *User) Vote(message existingMessage, vote int8) (Vote, error) {
 		vote = -1
 	}
 
+	// A vote is identified by the message and the voter: the triggers of the vote tables set
+	// "to" to the author of the message (not to the owner of the board), and they turn the
+	// insertion of a second vote into an update and of a 0 vote into a delete.
 	var err error
 	switch message := message.(type) {
 	case *UserPost:
-		dbVote := UserPostVote{Hpid: message.ID(), From: user.ID(), To: message.To}
+		dbVote := UserPostVote{Hpid: message.ID(), From: user.ID()}
 		if vote == 0 {
 			err = Db().Delete(&dbVote)
 		} else {
@@ -366,7 +372,7 @@ func (user *User) Vote(message existingMessage, vote int8) (Vote, error) {
 		return &dbVote, err
 
 	case *ProjectPost:
-		dbVote := ProjectPostVote{Hpid: message.ID(), From: user.ID(), To: message.To}
+		dbVote := ProjectPostVote{Hpid: message.ID(), From: user.ID()}
 		if vote == 0 {
 			err = Db().Delete(&dbVote)
 		} else {
@@ -396,7 +402,7 @@ func (user *User) Vote(message existingMessage, vote int8) (Vote, error) {
 		return &dbVote, err
 
 	case *ProjectPostComment:
-		dbVote := ProjectPostCommentVote{Hcid: message.Hcid, From: user.ID(), To: message.To}
+		dbVote := ProjectPostCommentVote{Hcid: message.Hcid, From: user.ID()}
 		if vote == 0 {
 			err = Db().Delete(&dbVote)
 		} else {

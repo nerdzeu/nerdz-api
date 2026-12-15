@@ -600,3 +600,41 @@ func TestInterests(t *testing.T) {
 		t.Fatalf("DeleteInterest shoud not fail, but got: %v", err)
 	}
 }
+
+// Consecutive comments of one author are one comment, as on the website.
+func TestConsecutiveCommentsAreAppended(t *testing.T) {
+	existingPost := (*me.Postlist(nerdz.PostlistOptions{N: 1}))[0].(*nerdz.UserPost)
+	// the last comment is somebody else's: the next one is a new comment
+	if _, err := nerdz.Db().DB().Exec(`INSERT INTO comments("from", "to", hpid, message) VALUES ($1, $2, $3, 'before mine')`,
+		other.ID(), existingPost.To, existingPost.Hpid); err != nil {
+		t.Fatalf("comment of another user: %v", err)
+	}
+
+	first := nerdz.UserPostComment{Hpid: existingPost.Hpid, Message: "first part"}
+	if err := me.Add(&first); err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+
+	// the same text again is flood, as on the website
+	again := nerdz.UserPostComment{Hpid: existingPost.Hpid, Message: "first part"}
+	if err := me.Add(&again); err == nil || again.Hcid != 0 {
+		t.Fatalf("the same comment twice should be refused, got %v (hcid %d)", err, again.Hcid)
+	}
+
+	// Wait for the flood limit of the database: appending edits the comment
+	time.Sleep(6000 * time.Millisecond)
+	second := nerdz.UserPostComment{Hpid: existingPost.Hpid, Message: "second part"}
+	if err := me.Add(&second); err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+	if second.Hcid != first.Hcid {
+		t.Fatalf("the second comment should be appended to the first (%d), got the comment %d", first.Hcid, second.Hcid)
+	}
+	if second.Message != "first part\n\nsecond part" {
+		t.Fatalf("appended message: %q", second.Message)
+	}
+
+	if err := me.Delete(&second); err != nil {
+		t.Fatalf("Delete: %v", err)
+	}
+}

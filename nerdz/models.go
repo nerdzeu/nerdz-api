@@ -1448,8 +1448,9 @@ type OAuth2Client struct {
 	ID uint64 `igor:"primary_key"`
 	// Real Primary Key. Application (client) name
 	Name string `sql:"UNIQUE"`
-	// Secret is the unique secret associated with a client
-	Secret string `sql:"UNIQUE"`
+	// Secret is the unique secret associated with a client. It is empty for a public
+	// client (a native or browser app), which must use the authorization code flow with PKCE.
+	Secret string
 	// RedirectURI is the valid redirection URI associated with a client
 	RedirectURI string
 	// UserID references User that created this client

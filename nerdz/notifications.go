@@ -88,39 +88,47 @@ type NotificationCountTO struct {
 	Pms           int64 `json:"pms"`
 }
 
-// notificationsQuery selects the notifications of $1, newest first.
+// notificationsQuery selects the notifications of $1, newest first: the unread ones from the
+// notification tables, the read ones from notification_history.
 // Columns: type, from id, from username, board type, board id, board name, pid, hpid, time, unread
 const notificationsQuery = `
 WITH n AS (
     SELECT 'user_comment' AS type, n."from" AS from_id, p."to" AS board_id, p.pid, n.hpid, n."time", n.to_notify
-    FROM comments_notify n JOIN posts p ON p.hpid = n.hpid WHERE n."to" = $1
+    FROM comments_notify n JOIN posts p ON p.hpid = n.hpid WHERE n."to" = $1 AND n.to_notify
     UNION ALL
     SELECT 'project_comment', n."from", p."to", p.pid, n.hpid, n."time", n.to_notify
-    FROM groups_comments_notify n JOIN groups_posts p ON p.hpid = n.hpid WHERE n."to" = $1
+    FROM groups_comments_notify n JOIN groups_posts p ON p.hpid = n.hpid WHERE n."to" = $1 AND n.to_notify
     UNION ALL
     SELECT 'user_post', n."from", p."to", p.pid, n.hpid, n."time", n.to_notify
-    FROM posts_notify n JOIN posts p ON p.hpid = n.hpid WHERE n."to" = $1
+    FROM posts_notify n JOIN posts p ON p.hpid = n.hpid WHERE n."to" = $1 AND n.to_notify
     UNION ALL
     SELECT 'project_post', p."from", n."from", p.pid, n.hpid, n."time", n.to_notify
-    FROM groups_notify n JOIN groups_posts p ON p.hpid = n.hpid WHERE n."to" = $1
+    FROM groups_notify n JOIN groups_posts p ON p.hpid = n.hpid WHERE n."to" = $1 AND n.to_notify
     UNION ALL
     SELECT 'follower', f."from", f."to", NULL, NULL, f."time", f.to_notify
-    FROM followers f WHERE f."to" = $1
+    FROM followers f WHERE f."to" = $1 AND f.to_notify
     UNION ALL
     SELECT 'project_follower', f."from", f."to", NULL, NULL, f."time", f.to_notify
-    FROM groups_followers f WHERE f."to" IN (SELECT "to" FROM groups_owners WHERE "from" = $1)
+    FROM groups_followers f WHERE f."to" IN (SELECT "to" FROM groups_owners WHERE "from" = $1) AND f.to_notify
     UNION ALL
     SELECT 'project_member', (SELECT o."from" FROM groups_owners o WHERE o."to" = m."to" LIMIT 1), m."to", NULL, NULL, m."time", m.to_notify
-    FROM groups_members m WHERE m."from" = $1
+    FROM groups_members m WHERE m."from" = $1 AND m.to_notify
     UNION ALL
     SELECT 'project_owner', o."from", o."to", NULL, NULL, o."time", o.to_notify
     FROM groups_owners o WHERE o."from" = $1 AND o.to_notify
     UNION ALL
     SELECT 'user_mention', m."from", p."to", p.pid, m.u_hpid, m."time", m.to_notify
-    FROM mentions m JOIN posts p ON p.hpid = m.u_hpid WHERE m."to" = $1
+    FROM mentions m JOIN posts p ON p.hpid = m.u_hpid WHERE m."to" = $1 AND m.to_notify
     UNION ALL
     SELECT 'project_mention', m."from", p."to", p.pid, m.g_hpid, m."time", m.to_notify
-    FROM mentions m JOIN groups_posts p ON p.hpid = m.g_hpid WHERE m."to" = $1
+    FROM mentions m JOIN groups_posts p ON p.hpid = m.g_hpid WHERE m."to" = $1 AND m.to_notify
+    UNION ALL
+    SELECT h.type, h."from", h.board, COALESCE(p.pid, gp.pid), h.hpid, h."time", FALSE
+    FROM notification_history h
+    LEFT JOIN posts p ON h.type IN ('user_comment', 'user_post', 'user_mention') AND p.hpid = h.hpid
+    LEFT JOIN groups_posts gp ON h.type IN ('project_comment', 'project_post', 'project_mention') AND gp.hpid = h.hpid
+    -- the post may have been deleted
+    WHERE h."to" = $1 AND $4 = FALSE AND (h.hpid IS NULL OR COALESCE(p.pid, gp.pid) IS NOT NULL)
 )
 SELECT n.type, COALESCE(n.from_id, 0), COALESCE(u.username, ''),
     CASE WHEN n.type LIKE 'project%' THEN 'project' ELSE 'user' END,
@@ -146,7 +154,7 @@ func (user *User) Notifications(n int, before *time.Time, unreadOnly bool) ([]*N
 		beforeArg = *before
 	}
 	// comments are grouped by post: fetch more rows than needed
-	rows, err := Db().DB().Query(notificationsQuery, user.ID(), beforeArg, n*10)
+	rows, err := Db().DB().Query(notificationsQuery, user.ID(), beforeArg, n*10, unreadOnly)
 	if err != nil {
 		return nil, err
 	}
@@ -281,76 +289,31 @@ func (user *User) NotificationCount() (*NotificationCountTO, error) {
 	return &ret, err
 }
 
-// MarkNotificationsRead marks every notification as read.
-// Comment notifications are deleted, as the website does when the comments are read:
-// the comment triggers do not notify a user that still has a row for the post.
+// The notifications are marked read by the functions of db/migrations/003_notification_history.sql,
+// which the website calls too: they copy what is read into notification_history, the history
+// both show, and then clear it. Comment notifications are deleted, not flagged: the comment
+// triggers do not notify a user that still has a row for the post.
+
+// MarkNotificationsRead marks every notification as read
 func (user *User) MarkNotificationsRead() error {
-	tx, err := Db().DB().Begin()
-	if err != nil {
-		return err
-	}
-	for _, q := range []string{
-		`DELETE FROM comments_notify WHERE "to" = $1`,
-		`DELETE FROM groups_comments_notify WHERE "to" = $1`,
-		`UPDATE posts_notify SET to_notify = FALSE WHERE "to" = $1 AND to_notify`,
-		`UPDATE groups_notify SET to_notify = FALSE WHERE "to" = $1 AND to_notify`,
-		`UPDATE followers SET to_notify = FALSE WHERE "to" = $1 AND to_notify`,
-		`UPDATE groups_followers SET to_notify = FALSE WHERE to_notify AND "to" IN (SELECT "to" FROM groups_owners WHERE "from" = $1)`,
-		`UPDATE groups_members SET to_notify = FALSE WHERE "from" = $1 AND to_notify`,
-		`UPDATE groups_owners SET to_notify = FALSE WHERE "from" = $1 AND to_notify`,
-		`UPDATE mentions SET to_notify = FALSE WHERE "to" = $1 AND to_notify`,
-	} {
-		if _, err = tx.Exec(q, user.ID()); err != nil {
-			_ = tx.Rollback()
-			return err
-		}
-	}
-	return tx.Commit()
+	_, err := Db().DB().Exec(`SELECT notifications_read_all($1)`, user.ID())
+	return err
 }
 
-// MarkPostNotificationsRead marks as read the notifications about a post
-// (comments, new post on the board, mentions). Like the website, it deletes the
-// comment notifications, so that new comments notify the user again.
+// MarkPostNotificationsRead marks as read the notifications about a post: comments, new post on
+// the board, mentions
 func (user *User) MarkPostNotificationsRead(hpid uint64, project bool) error {
-	queries := []string{
-		`DELETE FROM comments_notify WHERE "to" = $1 AND hpid = $2`,
-		`UPDATE posts_notify SET to_notify = FALSE WHERE "to" = $1 AND hpid = $2 AND to_notify`,
-		`UPDATE mentions SET to_notify = FALSE WHERE "to" = $1 AND u_hpid = $2 AND to_notify`,
-	}
-	if project {
-		queries = []string{
-			`DELETE FROM groups_comments_notify WHERE "to" = $1 AND hpid = $2`,
-			`UPDATE groups_notify SET to_notify = FALSE WHERE "to" = $1 AND hpid = $2 AND to_notify`,
-			`UPDATE mentions SET to_notify = FALSE WHERE "to" = $1 AND g_hpid = $2 AND to_notify`,
-		}
-	}
-	for _, q := range queries {
-		if _, err := Db().DB().Exec(q, user.ID(), hpid); err != nil {
-			return err
-		}
-	}
-	return nil
+	_, err := Db().DB().Exec(`SELECT notifications_read_post($1, $2, $3)`, user.ID(), hpid, project)
+	return err
 }
 
 // MarkNotificationRead marks as read one notification that is not about a post, as the website
 // does: a follower (from), a follower of a project the user owns (from, to), the membership
 // or the ownership of a project (to). It returns false for an unknown type.
 func (user *User) MarkNotificationRead(t string, from, to uint64) (bool, error) {
-	var err error
-	switch t {
-	case NotificationFollower:
-		_, err = Db().DB().Exec(`UPDATE followers SET to_notify = FALSE WHERE "to" = $1 AND "from" = $2 AND to_notify`, user.ID(), from)
-	case NotificationProjectFollow:
-		_, err = Db().DB().Exec(`UPDATE groups_followers SET to_notify = FALSE WHERE "from" = $2 AND "to" = $3 AND to_notify
-            AND "to" IN (SELECT "to" FROM groups_owners WHERE "from" = $1)`, user.ID(), from, to)
-	case NotificationProjectMember:
-		_, err = Db().DB().Exec(`UPDATE groups_members SET to_notify = FALSE WHERE "from" = $1 AND "to" = $2 AND to_notify`, user.ID(), to)
-	case NotificationProjectOwner:
-		_, err = Db().DB().Exec(`UPDATE groups_owners SET to_notify = FALSE WHERE "from" = $1 AND "to" = $2 AND to_notify`, user.ID(), to)
-	default:
-		return false, nil
-	}
-	return err == nil, err
+	var known bool
+	err := Db().DB().QueryRow(`SELECT notifications_read_one($1, $2, $3, $4)`, user.ID(), t, from, to).Scan(&known)
+	return known, err
 }
 
 // MarkConversationRead marks as read the private messages other sent to the user

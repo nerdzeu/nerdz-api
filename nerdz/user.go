@@ -495,6 +495,37 @@ func (user *User) Postlist(options PostlistOptions) *[]ExistingPost {
 
 // User actions
 
+// appendComment does what the website does with a new comment: when the last comment of the
+// post is its author's and can still be edited, the new one is appended to it (consecutive
+// comments of one author are one comment; the edit notifies like a new comment). It returns the
+// comment appended to, or 0 when the message is a new comment. The same text as the last one,
+// whoever wrote it, is refused as flood.
+func appendComment(table string, hpid, from uint64, message string) (uint64, error) {
+	var hcid, author uint64
+	var last string
+	var editable bool
+	err := Db().DB().QueryRow(
+		`SELECT hcid, "from", message, editable FROM `+table+` WHERE hpid = $1 ORDER BY hcid DESC LIMIT 1`,
+		hpid).Scan(&hcid, &author, &last, &editable)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	parts := strings.Split(last, "\n\n")
+	if strings.TrimSpace(parts[len(parts)-1]) == strings.TrimSpace(message) {
+		return 0, errors.New("FLOOD")
+	}
+	if author != from || !editable {
+		return 0, nil
+	}
+	if _, err = Db().DB().Exec(`UPDATE `+table+` SET message = message || E'\n\n' || $2 WHERE hcid = $1`, hcid, message); err != nil {
+		return 0, err
+	}
+	return hcid, nil
+}
+
 // Add a newMessage
 func (user *User) Add(message newMessage) error {
 	switch message := message.(type) {
@@ -519,12 +550,26 @@ func (user *User) Add(message newMessage) error {
 		if err := createMessage(message, user.ID(), message.Hpid, message.Text(), message.Language()); err != nil {
 			return err
 		}
+		hcid, err := appendComment("comments", message.Hpid, user.ID(), message.Message)
+		if err != nil {
+			return err
+		}
+		if hcid != 0 {
+			return Db().Model(UserPostComment{}).Where(&UserPostComment{Hcid: hcid}).Scan(message)
+		}
 
 		return Db().Create(message)
 
 	case *ProjectPostComment:
 		if err := createMessage(message, user.ID(), message.Hpid, message.Text(), message.Language()); err != nil {
 			return err
+		}
+		hcid, err := appendComment("groups_comments", message.Hpid, user.ID(), message.Message)
+		if err != nil {
+			return err
+		}
+		if hcid != 0 {
+			return Db().Model(ProjectPostComment{}).Where(&ProjectPostComment{Hcid: hcid}).Scan(message)
 		}
 
 		return Db().Create(message)

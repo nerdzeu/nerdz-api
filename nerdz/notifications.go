@@ -326,21 +326,50 @@ func (user *User) MarkConversationRead(other uint64) error {
 //
 // swagger:model
 type PushDevice struct {
+	// Token is the FCM token (android, ios) or the endpoint of the distributor (unifiedpush)
 	Token    string `json:"token"`
 	Platform string `json:"platform"`
+	// P256dh and Auth are the keys that encrypt the messages for the app (unifiedpush only):
+	// its public key, an uncompressed P-256 point, and the authentication secret, base64url
+	P256dh string `json:"p256dh,omitempty"`
+	Auth   string `json:"auth,omitempty"`
 }
 
-// RegisterPushDevice associates the push token to the user (moving it from another user,
+// Platforms of the push devices
+const (
+	PushAndroid     = "android"
+	PushIOS         = "ios"
+	PushUnifiedPush = "unifiedpush"
+)
+
+// maxPushDevices is the number of devices of a user: registering one more forgets the one
+// that has not registered for the longest time
+const maxPushDevices = 20
+
+// RegisterPushDevice associates the push device to the user (moving it from another user,
 // if the device changed account)
-func (user *User) RegisterPushDevice(clientID uint64, token, platform string) error {
+func (user *User) RegisterPushDevice(clientID uint64, d PushDevice) error {
 	var client sql.NullInt64
 	if clientID != 0 {
 		client.Int64, client.Valid = int64(clientID), true
 	}
-	_, err := Db().DB().Exec(`INSERT INTO push_devices(user_id, client_id, token, platform) VALUES ($1, $2, $3, $4)
+	tx, err := Db().DB().Begin()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err = tx.Exec(`INSERT INTO push_devices(user_id, client_id, token, platform, p256dh, auth) VALUES ($1, $2, $3, $4, $5, $6)
         ON CONFLICT (token) DO UPDATE SET user_id = EXCLUDED.user_id, client_id = EXCLUDED.client_id,
-        platform = EXCLUDED.platform, last_seen = timezone('utc'::text, now())`, user.ID(), client, token, platform)
-	return err
+        platform = EXCLUDED.platform, p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth,
+        last_seen = timezone('utc'::text, now())`, user.ID(), client, d.Token, d.Platform, d.P256dh, d.Auth); err != nil {
+		return err
+	}
+	if _, err = tx.Exec(`DELETE FROM push_devices WHERE id IN (
+        SELECT id FROM push_devices WHERE user_id = $1 ORDER BY last_seen DESC, id DESC OFFSET $2)`,
+		user.ID(), maxPushDevices); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // UnregisterPushDevice removes the push token of the user
@@ -349,9 +378,9 @@ func (user *User) UnregisterPushDevice(token string) error {
 	return err
 }
 
-// PushDevices returns the push tokens of the user with id userID
+// PushDevices returns the push devices of the user with id userID
 func PushDevices(userID uint64) ([]PushDevice, error) {
-	rows, err := Db().DB().Query(`SELECT token, platform FROM push_devices WHERE user_id = $1`, userID)
+	rows, err := Db().DB().Query(`SELECT token, platform, p256dh, auth FROM push_devices WHERE user_id = $1`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -359,7 +388,7 @@ func PushDevices(userID uint64) ([]PushDevice, error) {
 	var ret []PushDevice
 	for rows.Next() {
 		var d PushDevice
-		if err = rows.Scan(&d.Token, &d.Platform); err != nil {
+		if err = rows.Scan(&d.Token, &d.Platform, &d.P256dh, &d.Auth); err != nil {
 			return nil, err
 		}
 		ret = append(ret, d)

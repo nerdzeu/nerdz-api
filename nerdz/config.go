@@ -51,6 +51,12 @@ type Config struct {
 	// FCMServiceAccountFile is the path of the Firebase service account JSON used to send
 	// push notifications: optional -> push notifications disabled when empty
 	FCMServiceAccountFile string
+	// VAPIDKeyFile is the path of the PEM P-256 private key that signs the Web Push messages to
+	// the UnifiedPush distributors: optional -> UnifiedPush notifications disabled when empty
+	VAPIDKeyFile string
+	// VAPIDSubject is the contact that the push services see (mailto: or https: URL):
+	// optional -> default: the URL of the website
+	VAPIDSubject string
 }
 
 // Configuration represent the parsed configuration file

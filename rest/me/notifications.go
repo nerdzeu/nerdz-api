@@ -18,13 +18,16 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 package me
 
 import (
+	"encoding/base64"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/labstack/echo/v4"
 	"github.com/nerdzeu/nerdz-api/nerdz"
+	"github.com/nerdzeu/nerdz-api/push"
 	"github.com/nerdzeu/nerdz-api/rest"
 	"github.com/openshift/osin"
 )
@@ -176,7 +179,9 @@ func NewDevice() echo.HandlerFunc {
 
 	// swagger:route POST /me/devices me notifications PostMeDevices
 	//
-	// Registers the push notification token of a device: {"token": "...", "platform": "android" | "ios"}
+	// Registers the push notification token of a device: {"token": "...", "platform": "android" | "ios"},
+	// or a UnifiedPush endpoint: {"token": "https://...", "platform": "unifiedpush", "p256dh": "...", "auth": "..."}
+	// with the keys (base64url) that encrypt the messages for the app, as in a Web Push subscription
 	//
 	//	Consumes:
 	//	- application/json
@@ -198,18 +203,30 @@ func NewDevice() echo.HandlerFunc {
 			return fail(c, http.StatusBadRequest, "token required")
 		}
 		switch device.Platform {
-		case "android", "ios":
+		case nerdz.PushAndroid, nerdz.PushIOS:
+			device.P256dh, device.Auth = "", ""
 		case "":
-			device.Platform = "android"
+			device.Platform = nerdz.PushAndroid
+			device.P256dh, device.Auth = "", ""
+		case nerdz.PushUnifiedPush:
+			if err := push.CheckEndpoint(device.Token); err != nil {
+				return fail(c, http.StatusBadRequest, err.Error())
+			}
+			public, secret, err := push.DecodeKeys(device.P256dh, device.Auth)
+			if err != nil {
+				return fail(c, http.StatusBadRequest, err.Error())
+			}
+			device.P256dh = base64.RawURLEncoding.EncodeToString(public)
+			device.Auth = base64.RawURLEncoding.EncodeToString(secret)
 		default:
-			return fail(c, http.StatusBadRequest, "platform must be android or ios")
+			return fail(c, http.StatusBadRequest, "platform must be android, ios or unifiedpush")
 		}
 		var clientID uint64
 		if accessData, isAccess := c.Get("accessData").(*osin.AccessData); isAccess && accessData.Client != nil {
 			clientID, _ = strconv.ParseUint(accessData.Client.GetId(), 10, 64)
 		}
 		me := c.Get("me").(*nerdz.User)
-		if err := me.RegisterPushDevice(clientID, device.Token, device.Platform); err != nil {
+		if err := me.RegisterPushDevice(clientID, device); err != nil {
 			return fail(c, http.StatusInternalServerError, err.Error())
 		}
 		return ok(c, device)
@@ -235,11 +252,45 @@ func DeleteDevice() echo.HandlerFunc {
 		if !rest.IsGranted("notifications:read", c) {
 			return rest.InvalidScopeResponse("notifications:read", c)
 		}
+		// a UnifiedPush endpoint is a URL: the app escapes it in the path
+		token, err := url.PathUnescape(c.Param("token"))
+		if err != nil {
+			return fail(c, http.StatusBadRequest, "invalid token")
+		}
 		me := c.Get("me").(*nerdz.User)
-		if err := me.UnregisterPushDevice(c.Param("token")); err != nil {
+		if err := me.UnregisterPushDevice(token); err != nil {
 			return fail(c, http.StatusInternalServerError, err.Error())
 		}
 		return ok(c, nil)
+	}
+}
+
+// VAPIDKey returns the public key that signs the UnifiedPush notifications
+func VAPIDKey() echo.HandlerFunc {
+
+	// swagger:route GET /me/devices/vapid me notifications GetMeDevicesVapid
+	//
+	// Returns the VAPID public key (base64url, uncompressed P-256 point) that the app gives to its
+	// UnifiedPush distributor: the distributor accepts only the messages signed by the API.
+	// 404 when the UnifiedPush notifications are disabled.
+	//
+	//	Produces:
+	//	- application/json
+	//
+	//	Security:
+	//		oauth: notifications:read
+	//
+	//	Responses:
+	//		default: apiResponse
+	return func(c echo.Context) error {
+		if !rest.IsGranted("notifications:read", c) {
+			return rest.InvalidScopeResponse("notifications:read", c)
+		}
+		key := push.VAPIDPublicKey()
+		if key == "" {
+			return fail(c, http.StatusNotFound, "UnifiedPush notifications are disabled")
+		}
+		return ok(c, key)
 	}
 }
 

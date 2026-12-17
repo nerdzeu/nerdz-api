@@ -15,8 +15,9 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// Package push sends the notifications of the hub to the registered devices
-// through Firebase Cloud Messaging (HTTP v1 API), that delivers to Android and iOS.
+// Package push sends the notifications of the hub to the registered devices: through Firebase
+// Cloud Messaging (HTTP v1 API), that delivers to Android and iOS, and through Web Push to the
+// UnifiedPush distributors, for the builds without Firebase (F-Droid).
 package push
 
 import (
@@ -68,12 +69,19 @@ func NewSender(serviceAccountFile string) (*Sender, error) {
 	}, nil
 }
 
-// Start sends every event of h to the devices of its recipient
-func (s *Sender) Start(h *hub.Hub) {
-	h.OnEvent(s.handle)
+// Dispatcher sends every event to the devices of its recipient, through the sender of their
+// platform: a nil sender skips its devices
+type Dispatcher struct {
+	FCM     *Sender
+	WebPush *WebPush
 }
 
-func (s *Sender) handle(ev *hub.Event) {
+// Start sends every event of h to the devices of its recipient
+func (p *Dispatcher) Start(h *hub.Hub) {
+	h.OnEvent(p.handle)
+}
+
+func (p *Dispatcher) handle(ev *hub.Event) {
 	var data map[string]string
 	if err := json.Unmarshal(ev.Data, &data); err != nil {
 		log.Errorf("push: invalid event %s: %s", ev.Data, err)
@@ -89,10 +97,29 @@ func (s *Sender) handle(ev *hub.Event) {
 	}
 	title, body := Text(data)
 	for _, d := range devices {
-		if err := s.send(d.Token, title, body, data); err != nil {
+		switch {
+		case d.Platform == nerdz.PushUnifiedPush && p.WebPush != nil:
+			err = p.WebPush.send(d, title, body, data)
+		case d.Platform != nerdz.PushUnifiedPush && p.FCM != nil:
+			err = p.FCM.send(d.Token, title, body, data)
+		default:
+			continue
+		}
+		if err != nil {
 			log.Errorf("push: %s", err)
 		}
 	}
+}
+
+// tag identifies the notifications that replace each other: the same kind on the same post
+func tag(data map[string]string) string {
+	t := data["type"]
+	if data["pid"] != "" {
+		t += ":" + data["profile"] + data["project"] + ":" + data["pid"]
+	} else if data["type"] == "pm" {
+		t += ":" + data["username"]
+	}
+	return t
 }
 
 // fcmMessage is the body of messages:send
@@ -112,12 +139,7 @@ func (s *Sender) send(token, title, body string, data map[string]string) error {
 	m.Message.Notification = map[string]string{"title": title, "body": body}
 	m.Message.Data = data
 	// notifications of the same kind on the same post replace each other
-	tag := data["type"]
-	if data["pid"] != "" {
-		tag += ":" + data["profile"] + data["project"] + ":" + data["pid"]
-	} else if data["type"] == "pm" {
-		tag += ":" + data["username"]
-	}
+	tag := tag(data)
 	m.Message.Android = map[string]any{
 		"priority":     "high",
 		"notification": map[string]any{"tag": tag, "channel_id": "nerdz"},
@@ -187,18 +209,45 @@ func Text(data map[string]string) (title, body string) {
 	return "NERDZ", "You have a new notification"
 }
 
-// Init starts the push notifications if a service account is configured
+// webPush is the Web Push sender, when configured
+var webPush *WebPush
+
+// VAPIDPublicKey returns the public key that signs the Web Push messages, or "" when the
+// UnifiedPush notifications are disabled
+func VAPIDPublicKey() string {
+	if webPush == nil {
+		return ""
+	}
+	return webPush.PublicKey()
+}
+
+// Init starts the push notifications of the configured services
 func Init(h *hub.Hub) {
-	file := nerdz.Configuration.FCMServiceAccountFile
-	if file == "" {
-		log.Info("push notifications disabled: FCMServiceAccountFile not configured")
-		return
+	var p Dispatcher
+	conf := nerdz.Configuration
+	if file := conf.FCMServiceAccountFile; file == "" {
+		log.Info("FCM push notifications disabled: FCMServiceAccountFile not configured")
+	} else if sender, err := NewSender(file); err != nil {
+		log.Errorf("FCM push notifications disabled: %s", err)
+	} else {
+		p.FCM = sender
+		log.Infof("FCM push notifications enabled for the Firebase project %s", sender.projectID)
 	}
-	sender, err := NewSender(file)
-	if err != nil {
-		log.Errorf("push notifications disabled: %s", err)
-		return
+	if file := conf.VAPIDKeyFile; file == "" {
+		log.Info("UnifiedPush notifications disabled: VAPIDKeyFile not configured")
+	} else {
+		subject := conf.VAPIDSubject
+		if subject == "" {
+			subject = conf.NERDZURL().String()
+		}
+		if sender, err := NewWebPush(file, subject); err != nil {
+			log.Errorf("UnifiedPush notifications disabled: %s", err)
+		} else {
+			p.WebPush, webPush = sender, sender
+			log.Infof("UnifiedPush notifications enabled, VAPID public key %s", sender.PublicKey())
+		}
 	}
-	sender.Start(h)
-	log.Infof("push notifications enabled for the Firebase project %s", sender.projectID)
+	if p.FCM != nil || p.WebPush != nil {
+		p.Start(h)
+	}
 }

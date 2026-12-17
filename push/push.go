@@ -164,9 +164,9 @@ func Text(data map[string]string) (title, body string) {
 	user := data["username"]
 	switch data["type"] {
 	case nerdz.NotificationUserComment:
-		return user + " commented", Plain(data["message"])
+		return user + " commented", or(data["message"], "New comment")
 	case nerdz.NotificationProjectComment:
-		return user + " commented in " + data["project"], Plain(data["message"])
+		return user + " commented in " + data["project"], or(data["message"], "New comment")
 	case nerdz.NotificationUserPost:
 		return user + " wrote on your profile", or(data["message"], user+" wrote on your profile")
 	case nerdz.NotificationProjectPost:
@@ -182,7 +182,7 @@ func Text(data map[string]string) (title, body string) {
 	case nerdz.NotificationUserMention, nerdz.NotificationProjectMention:
 		return user + " mentioned you", or(data["message"], user+" mentioned you")
 	case "pm":
-		return user, Plain(data["message"])
+		return user, or(data["message"], "New message")
 	}
 	return "NERDZ", "You have a new notification"
 }

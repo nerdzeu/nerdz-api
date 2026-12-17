@@ -21,6 +21,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strconv"
 	"strings"
 	"testing"
@@ -675,4 +676,96 @@ func TestPOSTPUTDELETEOnProjectsGroup(t *testing.T) {
 	cleanUP()
 	endpoint = "/v1/projects/1/posts"
 	postCommentActions(t, endpoint)
+}
+
+func TestUnifiedPushDevices(t *testing.T) {
+	at := setUP()
+	defer cleanUP()
+	// a P-256 public key and an authentication secret, as the app sends them
+	const p256dh = "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4"
+	const auth = "BTBZMqHH6r4Tts7J_aSIgg=="
+	const endpoint = "https://push.example.org/up/AbC?x=1"
+
+	for _, body := range []string{
+		`{"token": "http://push.example.org/up", "platform": "unifiedpush", "p256dh": "` + p256dh + `", "auth": "` + auth + `"}`,
+		`{"token": "https://127.0.0.1/up", "platform": "unifiedpush", "p256dh": "` + p256dh + `", "auth": "` + auth + `"}`,
+		`{"token": "` + endpoint + `", "platform": "unifiedpush", "auth": "` + auth + `"}`,
+		`{"token": "` + endpoint + `", "platform": "unifiedpush", "p256dh": "` + p256dh + `"}`,
+		`{"token": "` + endpoint + `", "platform": "webos"}`,
+	} {
+		if res := POSTRequest("/v1/me/devices", at.AccessToken, body); res.Code != http.StatusBadRequest {
+			t.Errorf("POST %s: status %d, want 400", body, res.Code)
+		}
+	}
+
+	res := POSTRequest("/v1/me/devices", at.AccessToken,
+		`{"token": "`+endpoint+`", "platform": "unifiedpush", "p256dh": "`+p256dh+`", "auth": "`+auth+`"}`)
+	if res.Code != http.StatusOK {
+		t.Fatalf("POST unifiedpush device: %d %s", res.Code, res.Body.String())
+	}
+	devices, err := nerdz.PushDevices(at.UserID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var found bool
+	for _, d := range devices {
+		if d.Token == endpoint {
+			found = true
+			// the keys are stored without padding
+			if d.Platform != nerdz.PushUnifiedPush || d.P256dh != p256dh || d.Auth != strings.TrimRight(auth, "=") {
+				t.Fatalf("stored device %+v", d)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("device not stored")
+	}
+
+	// an FCM token has no keys, even if the request has them
+	res = POSTRequest("/v1/me/devices", at.AccessToken, `{"token": "fcm-token-1", "platform": "android", "p256dh": "x", "auth": "y"}`)
+	if res.Code != http.StatusOK {
+		t.Fatalf("POST android device: %d %s", res.Code, res.Body.String())
+	}
+
+	// the endpoint is a URL: escaped in the path
+	res = DELETERequest("/v1/me/devices/"+url.PathEscape(endpoint), at.AccessToken)
+	if res.Code != http.StatusOK {
+		t.Fatalf("DELETE unifiedpush device: %d %s", res.Code, res.Body.String())
+	}
+	res = DELETERequest("/v1/me/devices/fcm-token-1", at.AccessToken)
+	if res.Code != http.StatusOK {
+		t.Fatalf("DELETE android device: %d %s", res.Code, res.Body.String())
+	}
+	if devices, _ = nerdz.PushDevices(at.UserID); len(devices) != 0 {
+		t.Fatalf("devices left: %+v", devices)
+	}
+
+	// the tests run without a VAPID key: UnifiedPush disabled
+	if res = GETRequest("/v1/me/devices/vapid", at.AccessToken); res.Code != http.StatusNotFound {
+		t.Fatalf("GET vapid: %d, want 404", res.Code)
+	}
+}
+
+func TestPushDevicesLimit(t *testing.T) {
+	at := setUP()
+	defer cleanUP()
+	for i := range 25 {
+		res := POSTRequest("/v1/me/devices", at.AccessToken, `{"token": "limit-`+strconv.Itoa(i)+`", "platform": "android"}`)
+		if res.Code != http.StatusOK {
+			t.Fatalf("POST device %d: %d", i, res.Code)
+		}
+	}
+	devices, err := nerdz.PushDevices(at.UserID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(devices) != 20 {
+		t.Fatalf("%d devices, want 20", len(devices))
+	}
+	for _, d := range devices {
+		if d.Token == "limit-0" {
+			t.Fatal("the oldest device was kept")
+		}
+		_ = DELETERequest("/v1/me/devices/"+d.Token, at.AccessToken)
+	}
 }

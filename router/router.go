@@ -165,6 +165,7 @@ func Init(enableLog bool) *echo.Echo {
 	meG.POST("/notifications/read", me.ReadNotifications())
 	// Push notifications devices
 	meG.POST("/devices", me.NewDevice())
+	meG.GET("/devices/vapid", me.VAPIDKey())
 	meG.DELETE("/devices/:token", me.DeleteDevice())
 	// Bookmarked posts
 	meG.GET("/bookmarks", me.Bookmarks())

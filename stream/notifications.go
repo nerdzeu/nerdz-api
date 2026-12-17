@@ -28,11 +28,34 @@ import (
 	"golang.org/x/net/websocket"
 )
 
+// Protocol is the websocket subprotocol of the stream. A browser, that can't set the
+// Authorization header of a websocket, offers it together with its access token:
+// new WebSocket(url, ["nerdz", "access_token." + token]). The server answers with Protocol only:
+// a browser refuses the connection when the server picks none of the offered subprotocols.
+const Protocol = "nerdz"
+
+// chooseProtocol is the websocket handshake: it answers with Protocol when the client offers it,
+// with no subprotocol otherwise, and never with the token. It does not check the Origin: the
+// client is authenticated by its access token, not by a cookie the browser sends on its own.
+func chooseProtocol(config *websocket.Config, _ *http.Request) error {
+	offered := config.Protocol
+	config.Protocol = nil
+	for _, p := range offered {
+		if p == Protocol {
+			config.Protocol = []string{Protocol}
+			break
+		}
+	}
+	return nil
+}
+
 // swagger:route GET /stream/me/notifications stream me notifications GetStreamMeNotifications
 //
 // # Notifications is the route for the stream of notifications for the current user.
 // This is a WEBSOCKET endpoint: every message is a JSON object {"data": {"type": ..., ...}}.
 // The server sends a {"data": {"type": "ping"}} message every 30 seconds.
+// The access token goes in the Authorization header, in the access_token parameter or, from a
+// browser, as the subprotocol "access_token.<token>" offered together with "nerdz" (Protocol).
 //
 //	Produces:
 //	- application/json
@@ -50,7 +73,7 @@ func Notifications() echo.HandlerFunc {
 		}
 		userID := accessData.UserData.(uint64)
 
-		websocket.Server{Handler: websocket.Handler(func(ws *websocket.Conn) {
+		websocket.Server{Handshake: chooseProtocol, Handler: websocket.Handler(func(ws *websocket.Conn) {
 			events, unsubscribe := hub.Default().Subscribe(userID)
 			defer unsubscribe()
 

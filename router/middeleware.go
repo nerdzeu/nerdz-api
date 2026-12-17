@@ -31,8 +31,26 @@ import (
 	"github.com/nerdzeu/nerdz-api/utils"
 )
 
+// websocketTokenPrefix marks the access token among the subprotocols of a websocket
+// (Sec-WebSocket-Protocol: nerdz, access_token.<token>): a browser can't set the
+// Authorization header of a websocket, and a token in the URL ends up in the logs.
+const websocketTokenPrefix = "access_token."
+
+// websocketToken returns the access token offered as a websocket subprotocol, or ""
+func websocketToken(r *http.Request) string {
+	for _, header := range r.Header.Values("Sec-WebSocket-Protocol") {
+		for p := range strings.SplitSeq(header, ",") {
+			if p = strings.TrimSpace(p); strings.HasPrefix(p, websocketTokenPrefix) {
+				return strings.TrimPrefix(p, websocketTokenPrefix)
+			}
+		}
+	}
+	return ""
+}
+
 // authorization is the authorization middleware for users.
-// It checks the access_token in the Authorization header or the access_token query parameter
+// It checks the access_token in the Authorization header, in the Sec-WebSocket-Protocol header
+// (websocketToken) or in the access_token query parameter.
 // On success sets "me" = *User (current logged user) and "accessData" = current access data
 // into the context. Sets even the scopes variable, the sorted slice of scopes in accessData
 func authorization() echo.MiddlewareFunc {
@@ -41,9 +59,11 @@ func authorization() echo.MiddlewareFunc {
 			var accessToken string
 			auth := c.Request().Header.Get("Authorization")
 			if auth == "" {
-				// Check if there's the parameter access_token in the URL
-				// this makes the bearer authentication with websockets compatible with OAuth2
-				accessToken = c.QueryParam("access_token")
+				// websockets can't set the Authorization header: the token is a subprotocol,
+				// or the parameter access_token in the URL
+				if accessToken = websocketToken(c.Request()); accessToken == "" {
+					accessToken = c.QueryParam("access_token")
+				}
 				if accessToken == "" {
 					return c.String(http.StatusUnauthorized, "access_token required")
 				}

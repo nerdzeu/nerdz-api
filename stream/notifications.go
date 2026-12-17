@@ -19,10 +19,13 @@ package stream
 
 import (
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/labstack/echo/v4"
+	"github.com/labstack/gommon/log"
 	"github.com/nerdzeu/nerdz-api/hub"
+	"github.com/nerdzeu/nerdz-api/nerdz"
 	"github.com/nerdzeu/nerdz-api/rest"
 	"github.com/openshift/osin"
 	"golang.org/x/net/websocket"
@@ -33,6 +36,87 @@ import (
 // new WebSocket(url, ["nerdz", "access_token." + token]). The server answers with Protocol only:
 // a browser refuses the connection when the server picks none of the offered subprotocols.
 const Protocol = "nerdz"
+
+// OnlineProtocol, offered by a client among the subprotocols, asks the stream to keep its user
+// online (users.last) while it is connected: the website does, in place of polling. The server
+// never answers with it. The other clients (the app) are not marked online by the stream.
+const OnlineProtocol = "nerdz.online"
+
+// Intervals of the stream: a ping keeps the connection alive through the proxies; a check
+// closes it when its token is no longer valid (expired, or revoked at logout) and keeps the
+// user online. The website shows a user online for 5 minutes after users.last.
+var (
+	pingEvery  = 30 * time.Second
+	checkEvery = time.Minute
+)
+
+// tokenValid tells whether the access token still authorizes the stream
+var tokenValid = func(token string) bool {
+	_, err := (&nerdz.OAuth2Storage{}).LoadAccess(token)
+	return err == nil
+}
+
+// markOnline sets the user online, like the online ping of the website
+var markOnline = func(user uint64) error {
+	_, err := nerdz.Db().DB().Exec(`UPDATE users SET "last" = NOW() WHERE counter = $1`, user)
+	return err
+}
+
+// offers tells whether the client offered the subprotocol name
+func offers(r *http.Request, name string) bool {
+	for _, header := range r.Header.Values("Sec-WebSocket-Protocol") {
+		for p := range strings.SplitSeq(header, ",") {
+			if strings.TrimSpace(p) == name {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// session is a connection of the stream
+type session struct {
+	user   uint64
+	token  string
+	online bool
+	send   func(string) error
+}
+
+// run forwards the events until the client goes away (closed), a message can't be sent or
+// the token is no longer valid.
+func (s *session) run(events <-chan *hub.Event, closed <-chan struct{}, ping, check <-chan time.Time) {
+	if s.online {
+		s.markOnline()
+	}
+	for {
+		select {
+		case ev := <-events:
+			if s.send(ev.Payload()) != nil {
+				return
+			}
+		case <-ping:
+			if s.send(`{"data": {"type": "ping"}}`) != nil {
+				return
+			}
+		case <-check:
+			// the client reconnects, and gets a new token
+			if !tokenValid(s.token) {
+				return
+			}
+			if s.online {
+				s.markOnline()
+			}
+		case <-closed:
+			return
+		}
+	}
+}
+
+func (s *session) markOnline() {
+	if err := markOnline(s.user); err != nil {
+		log.Errorf("stream: online %d: %s", s.user, err)
+	}
+}
 
 // chooseProtocol is the websocket handshake: it answers with Protocol when the client offers it,
 // with no subprotocol otherwise, and never with the token. It does not check the Origin: the
@@ -53,9 +137,11 @@ func chooseProtocol(config *websocket.Config, _ *http.Request) error {
 //
 // # Notifications is the route for the stream of notifications for the current user.
 // This is a WEBSOCKET endpoint: every message is a JSON object {"data": {"type": ..., ...}}.
-// The server sends a {"data": {"type": "ping"}} message every 30 seconds.
+// The server sends a {"data": {"type": "ping"}} message every 30 seconds, and closes the
+// connection when its access token expires or is revoked: the client reconnects with a new one.
 // The access token goes in the Authorization header, in the access_token parameter or, from a
 // browser, as the subprotocol "access_token.<token>" offered together with "nerdz" (Protocol).
+// A client that offers "nerdz.online" (OnlineProtocol) too keeps its user online while connected.
 //
 //	Produces:
 //	- application/json
@@ -71,10 +157,14 @@ func Notifications() echo.HandlerFunc {
 		if !rest.IsGranted("notifications:read", c) {
 			return rest.InvalidScopeResponse("notifications:read", c)
 		}
-		userID := accessData.UserData.(uint64)
+		s := &session{
+			user:   accessData.UserData.(uint64),
+			token:  accessData.AccessToken,
+			online: offers(c.Request(), OnlineProtocol),
+		}
 
 		websocket.Server{Handshake: chooseProtocol, Handler: websocket.Handler(func(ws *websocket.Conn) {
-			events, unsubscribe := hub.Default().Subscribe(userID)
+			events, unsubscribe := hub.Default().Subscribe(s.user)
 			defer unsubscribe()
 
 			// the client is not expected to send anything: a read error means it went away
@@ -86,22 +176,11 @@ func Notifications() echo.HandlerFunc {
 				close(closed)
 			}()
 
-			ping := time.NewTicker(30 * time.Second)
+			ping, check := time.NewTicker(pingEvery), time.NewTicker(checkEvery)
 			defer ping.Stop()
-			for {
-				select {
-				case ev := <-events:
-					if websocket.Message.Send(ws, ev.Payload()) != nil {
-						return
-					}
-				case <-ping.C:
-					if websocket.Message.Send(ws, `{"data": {"type": "ping"}}`) != nil {
-						return
-					}
-				case <-closed:
-					return
-				}
-			}
+			defer check.Stop()
+			s.send = func(m string) error { return websocket.Message.Send(ws, m) }
+			s.run(events, closed, ping.C, check.C)
 		})}.ServeHTTP(c.Response(), c.Request())
 		return nil
 	}

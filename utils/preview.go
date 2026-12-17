@@ -35,17 +35,22 @@ var (
 		}
 		return ret
 	}()
-	bbcodeTag = regexp.MustCompile(`\[/?[a-zA-Z0-9]+(?:=[^\]]*)?\]`)
+	// what is left of a hidden block that is not closed: the text of the push and live
+	// notifications is cut, often inside the first quote
+	unclosedBlock = regexp.MustCompile(`(?is)\[(?:commentquote=|(?:quote|spoiler|img|video|youtube|yt|music|twitter|gist)(?:=[^\]]*)?\]).*$`)
+	bbcodeTag     = regexp.MustCompile(`\[/?[a-zA-Z0-9]+(?:=[^\]]*)?\]`)
 )
 
 // Preview returns the text of a message, as stored (HTML-escaped BBCode), for a notification:
 // plain text without markup, quotes, spoilers or embeds, of at most PreviewLength characters.
+// A quote, spoiler or embed that is not closed hides the rest of the text: the message may be cut.
 // The rules are the ones of the website (Notification::preview), but the result is not escaped.
 func Preview(message string) string {
 	text := dropCommentQuotes(html.UnescapeString(message))
 	for _, re := range hiddenBlocks {
 		text = re.ReplaceAllString(text, " ")
 	}
+	text = unclosedBlock.ReplaceAllString(text, " ")
 	text = bbcodeTag.ReplaceAllString(text, "")
 	text = strings.Join(strings.Fields(text), " ")
 	if r := []rune(text); len(r) > PreviewLength {

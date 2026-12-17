@@ -14,6 +14,11 @@ func TestPreview(t *testing.T) {
 		"see [spoiler]secret[/spoiler] [quote=bob]old[/quote]this":                              "see this",
 		"[img]http://x/y.png[/img]pic [url=http://e.eu]link[/url]":                              "pic link",
 		"[code=go]x := 1[/code]\n\n  spaced":                                                    "x := 1 spaced",
+		// cut inside a quote or a spoiler: the rest is hidden, not its header or its text
+		"[commentquote=[user]strcmp[/user] [small][url=&quot;https://www.nerdz.eu/a.1#c1&quot;]→ c1[/url][/small]]se serve": "",
+		"reply [commentquote=[user]a[/user]]x[/commentquote] mine [commentquote=[user]b[/user] [small]→":                    "reply mine",
+		"look [spoiler]the killer is": "look",
+		"[QUOTE=bob]old":              "",
 	}
 	for in, want := range cases {
 		if got := utils.Preview(in); got != want {

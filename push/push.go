@@ -87,6 +87,10 @@ func (p *Dispatcher) handle(ev *hub.Event) {
 		log.Errorf("push: invalid event %s: %s", ev.Data, err)
 		return
 	}
+	// a read event (migration 006) updates the counters of the open clients: nothing to show
+	if data["type"] == "read" {
+		return
+	}
 	devices, err := nerdz.PushDevices(ev.To)
 	if err != nil {
 		log.Errorf("push: devices of %d: %s", ev.To, err)
@@ -98,9 +102,9 @@ func (p *Dispatcher) handle(ev *hub.Event) {
 	title, body := Text(data)
 	for _, d := range devices {
 		switch {
-		case d.Platform == nerdz.PushUnifiedPush && p.WebPush != nil:
+		case nerdz.IsWebPush(d.Platform) && p.WebPush != nil:
 			err = p.WebPush.send(d, title, body, data)
-		case d.Platform != nerdz.PushUnifiedPush && p.FCM != nil:
+		case !nerdz.IsWebPush(d.Platform) && p.FCM != nil:
 			err = p.FCM.send(d.Token, title, body, data)
 		default:
 			continue
@@ -234,17 +238,17 @@ func Init(h *hub.Hub) {
 		log.Infof("FCM push notifications enabled for the Firebase project %s", sender.projectID)
 	}
 	if file := conf.VAPIDKeyFile; file == "" {
-		log.Info("UnifiedPush notifications disabled: VAPIDKeyFile not configured")
+		log.Info("Web Push notifications (UnifiedPush, browsers) disabled: VAPIDKeyFile not configured")
 	} else {
 		subject := conf.VAPIDSubject
 		if subject == "" {
 			subject = conf.NERDZURL().String()
 		}
 		if sender, err := NewWebPush(file, subject); err != nil {
-			log.Errorf("UnifiedPush notifications disabled: %s", err)
+			log.Errorf("Web Push notifications (UnifiedPush, browsers) disabled: %s", err)
 		} else {
 			p.WebPush, webPush = sender, sender
-			log.Infof("UnifiedPush notifications enabled, VAPID public key %s", sender.PublicKey())
+			log.Infof("Web Push notifications (UnifiedPush, browsers) enabled, VAPID public key %s", sender.PublicKey())
 		}
 	}
 	if p.FCM != nil || p.WebPush != nil {

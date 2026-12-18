@@ -181,7 +181,8 @@ func NewDevice() echo.HandlerFunc {
 	//
 	// Registers the push notification token of a device: {"token": "...", "platform": "android" | "ios"},
 	// or a UnifiedPush endpoint: {"token": "https://...", "platform": "unifiedpush", "p256dh": "...", "auth": "..."}
-	// with the keys (base64url) that encrypt the messages for the app, as in a Web Push subscription
+	// with the keys (base64url) that encrypt the messages for the app, as in a Web Push subscription;
+	// a browser's Web Push subscription is the same with "platform": "web"
 	//
 	//	Consumes:
 	//	- application/json
@@ -208,7 +209,7 @@ func NewDevice() echo.HandlerFunc {
 		case "":
 			device.Platform = nerdz.PushAndroid
 			device.P256dh, device.Auth = "", ""
-		case nerdz.PushUnifiedPush:
+		case nerdz.PushUnifiedPush, nerdz.PushWeb:
 			if err := push.CheckEndpoint(device.Token); err != nil {
 				return fail(c, http.StatusBadRequest, err.Error())
 			}
@@ -219,7 +220,7 @@ func NewDevice() echo.HandlerFunc {
 			device.P256dh = base64.RawURLEncoding.EncodeToString(public)
 			device.Auth = base64.RawURLEncoding.EncodeToString(secret)
 		default:
-			return fail(c, http.StatusBadRequest, "platform must be android, ios or unifiedpush")
+			return fail(c, http.StatusBadRequest, "platform must be android, ios, unifiedpush or web")
 		}
 		var clientID uint64
 		if accessData, isAccess := c.Get("accessData").(*osin.AccessData); isAccess && accessData.Client != nil {

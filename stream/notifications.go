@@ -18,6 +18,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 package stream
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 	"time"
@@ -41,6 +42,20 @@ const Protocol = "nerdz"
 // online (users.last) while it is connected: the website does, in place of polling. The server
 // never answers with it. The other clients (the app) are not marked online by the stream.
 const OnlineProtocol = "nerdz.online"
+
+// ReadProtocol, offered by a client among the subprotocols, asks for the read events too
+// ({"data": {"type": "read", "what": "notification" | "pm"}}, migration 006): the counters of
+// the client follow what is read elsewhere. The clients that don't ask don't get them: the app
+// versions that don't know them would show them as notifications. The server never answers with it.
+const ReadProtocol = "nerdz.read"
+
+// isRead tells whether ev is a read event
+func isRead(ev *hub.Event) bool {
+	var data struct {
+		Type string `json:"type"`
+	}
+	return json.Unmarshal(ev.Data, &data) == nil && data.Type == "read"
+}
 
 // Intervals of the stream: a ping keeps the connection alive through the proxies; a check
 // closes it when its token is no longer valid (expired, or revoked at logout) and keeps the
@@ -79,6 +94,7 @@ type session struct {
 	user   uint64
 	token  string
 	online bool
+	read   bool // the client wants the read events
 	send   func(string) error
 }
 
@@ -91,6 +107,9 @@ func (s *session) run(events <-chan *hub.Event, closed <-chan struct{}, ping, ch
 	for {
 		select {
 		case ev := <-events:
+			if !s.read && isRead(ev) {
+				continue
+			}
 			if s.send(ev.Payload()) != nil {
 				return
 			}
@@ -141,7 +160,8 @@ func chooseProtocol(config *websocket.Config, _ *http.Request) error {
 // connection when its access token expires or is revoked: the client reconnects with a new one.
 // The access token goes in the Authorization header, in the access_token parameter or, from a
 // browser, as the subprotocol "access_token.<token>" offered together with "nerdz" (Protocol).
-// A client that offers "nerdz.online" (OnlineProtocol) too keeps its user online while connected.
+// A client that offers "nerdz.online" (OnlineProtocol) too keeps its user online while connected;
+// one that offers "nerdz.read" (ReadProtocol) gets the read events too.
 //
 //	Produces:
 //	- application/json
@@ -161,6 +181,7 @@ func Notifications() echo.HandlerFunc {
 			user:   accessData.UserData.(uint64),
 			token:  accessData.AccessToken,
 			online: offers(c.Request(), OnlineProtocol),
+			read:   offers(c.Request(), ReadProtocol),
 		}
 
 		websocket.Server{Handshake: chooseProtocol, Handler: websocket.Handler(func(ws *websocket.Conn) {

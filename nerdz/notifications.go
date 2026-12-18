@@ -340,7 +340,15 @@ const (
 	PushAndroid     = "android"
 	PushIOS         = "ios"
 	PushUnifiedPush = "unifiedpush"
+	// PushWeb is a browser (the website's service worker): a Web Push subscription, like
+	// UnifiedPush, kept apart to tell the browsers from the apps
+	PushWeb = "web"
 )
+
+// IsWebPush tells whether the devices of platform are reached with Web Push (RFC 8030)
+func IsWebPush(platform string) bool {
+	return platform == PushUnifiedPush || platform == PushWeb
+}
 
 // maxPushDevices is the number of devices of a user: registering one more forgets the one
 // that has not registered for the longest time

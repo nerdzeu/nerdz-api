@@ -769,3 +769,42 @@ func TestPushDevicesLimit(t *testing.T) {
 		_ = DELETERequest("/v1/me/devices/"+d.Token, at.AccessToken)
 	}
 }
+
+func TestWebPushDevices(t *testing.T) {
+	at := setUP()
+	defer cleanUP()
+	// a browser's subscription: same keys as UnifiedPush
+	const p256dh = "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4"
+	const auth = "BTBZMqHH6r4Tts7J_aSIgg"
+	const endpoint = "https://fcm.googleapis.com/fcm/send/abc:def"
+
+	for _, body := range []string{
+		`{"token": "https://10.0.0.1/push", "platform": "web", "p256dh": "` + p256dh + `", "auth": "` + auth + `"}`,
+		`{"token": "` + endpoint + `", "platform": "web"}`,
+	} {
+		if res := POSTRequest("/v1/me/devices", at.AccessToken, body); res.Code != http.StatusBadRequest {
+			t.Errorf("POST %s: status %d, want 400", body, res.Code)
+		}
+	}
+	res := POSTRequest("/v1/me/devices", at.AccessToken,
+		`{"token": "`+endpoint+`", "platform": "web", "p256dh": "`+p256dh+`", "auth": "`+auth+`"}`)
+	if res.Code != http.StatusOK {
+		t.Fatalf("POST web device: %d %s", res.Code, res.Body.String())
+	}
+	devices, err := nerdz.PushDevices(at.UserID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var found bool
+	for _, d := range devices {
+		if d.Token == endpoint {
+			found = d.Platform == nerdz.PushWeb && d.P256dh == p256dh && d.Auth == auth && nerdz.IsWebPush(d.Platform)
+		}
+	}
+	if !found {
+		t.Fatalf("web device not stored as such: %+v", devices)
+	}
+	if res = DELETERequest("/v1/me/devices/"+url.PathEscape(endpoint), at.AccessToken); res.Code != http.StatusOK {
+		t.Fatalf("DELETE web device: %d %s", res.Code, res.Body.String())
+	}
+}

@@ -115,3 +115,33 @@ func TestSessionClosesWhenTheTokenIsNoLongerValid(t *testing.T) {
 		t.Errorf("marked online %d times, want 2", n)
 	}
 }
+
+func TestSessionReadEventsOnlyWhenAsked(t *testing.T) {
+	f := &fakes{valid: true}
+	f.install(t)
+	read := &hub.Event{To: 1, Data: json.RawMessage(`{"type":"read","what":"pm"}`)}
+	comment := &hub.Event{To: 1, Data: json.RawMessage(`{"type":"user_comment"}`)}
+
+	// not asked: the read event is skipped, the next one arrives
+	_, sent, events, closed, _, _, done := start(false)
+	events <- read
+	events <- comment
+	if m := <-sent; m != `{"data": {"type":"user_comment"}}` {
+		t.Errorf("without nerdz.read got %s first", m)
+	}
+	close(closed)
+	returned(done)
+
+	// asked: it arrives
+	s := &session{user: 1, token: "t", read: true, send: func(m string) error { sent <- m; return nil }}
+	events, closed, done = make(chan *hub.Event), make(chan struct{}), make(chan struct{})
+	go func() { s.run(events, closed, nil, nil); close(done) }()
+	events <- read
+	if m := <-sent; m != `{"data": {"type":"read","what":"pm"}}` {
+		t.Errorf("with nerdz.read got %s", m)
+	}
+	close(closed)
+	if !returned(done) {
+		t.Fatal("run did not return")
+	}
+}

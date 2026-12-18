@@ -87,6 +87,10 @@ func (p *Dispatcher) handle(ev *hub.Event) {
 		log.Errorf("push: invalid event %s: %s", ev.Data, err)
 		return
 	}
+	// a read event (migration 006) updates the counters of the open clients: nothing to show
+	if data["type"] == "read" {
+		return
+	}
 	devices, err := nerdz.PushDevices(ev.To)
 	if err != nil {
 		log.Errorf("push: devices of %d: %s", ev.To, err)
@@ -98,9 +102,9 @@ func (p *Dispatcher) handle(ev *hub.Event) {
 	title, body := Text(data)
 	for _, d := range devices {
 		switch {
-		case d.Platform == nerdz.PushUnifiedPush && p.WebPush != nil:
+		case nerdz.IsWebPush(d.Platform) && p.WebPush != nil:
 			err = p.WebPush.send(d, title, body, data)
-		case d.Platform != nerdz.PushUnifiedPush && p.FCM != nil:
+		case !nerdz.IsWebPush(d.Platform) && p.FCM != nil:
 			err = p.FCM.send(d.Token, title, body, data)
 		default:
 			continue

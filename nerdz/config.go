@@ -57,6 +57,18 @@ type Config struct {
 	// VAPIDSubject is the contact that the push services see (mailto: or https: URL):
 	// optional -> default: the URL of the website
 	VAPIDSubject string
+	// ReportsUser is the username that receives the reports (POST /me/reports) as private
+	// messages, sent by the reporter: optional -> no private message when empty
+	ReportsUser string
+	// ReportsEmail is the address that receives the reports by email, through SES:
+	// optional -> no email when empty or when SES isn't configured
+	ReportsEmail string
+	// SESRegion, SESFromAddress, AWSAccessKeyID and AWSSecretAccessKey configure Amazon SES, that
+	// sends the email (e.g. "eu-central-1", "NERDZ <noreply@nerdz.eu>"): optional
+	SESRegion          string
+	SESFromAddress     string
+	AWSAccessKeyID     string
+	AWSSecretAccessKey string
 }
 
 // Configuration represent the parsed configuration file

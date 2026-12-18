@@ -238,17 +238,17 @@ func Init(h *hub.Hub) {
 		log.Infof("FCM push notifications enabled for the Firebase project %s", sender.projectID)
 	}
 	if file := conf.VAPIDKeyFile; file == "" {
-		log.Info("UnifiedPush notifications disabled: VAPIDKeyFile not configured")
+		log.Info("Web Push notifications (UnifiedPush, browsers) disabled: VAPIDKeyFile not configured")
 	} else {
 		subject := conf.VAPIDSubject
 		if subject == "" {
 			subject = conf.NERDZURL().String()
 		}
 		if sender, err := NewWebPush(file, subject); err != nil {
-			log.Errorf("UnifiedPush notifications disabled: %s", err)
+			log.Errorf("Web Push notifications (UnifiedPush, browsers) disabled: %s", err)
 		} else {
 			p.WebPush, webPush = sender, sender
-			log.Infof("UnifiedPush notifications enabled, VAPID public key %s", sender.PublicKey())
+			log.Infof("Web Push notifications (UnifiedPush, browsers) enabled, VAPID public key %s", sender.PublicKey())
 		}
 	}
 	if p.FCM != nil || p.WebPush != nil {

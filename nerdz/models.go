@@ -727,19 +727,20 @@ func (c *UserPostComment) GetTO(users ...*User) *UserPostCommentTO {
 	}
 	rate, vote := commentExtra(c.Hcid, false, user.ID())
 	return &UserPostCommentTO{
-		original:  c,
-		Hcid:      c.Hcid,
-		Hpid:      c.Hpid,
-		FromInfo:  fromInfo,
-		ToInfo:    toInfo,
-		Message:   c.Message,
-		Lang:      c.Lang,
-		Time:      c.Time,
-		Timestamp: c.Time.Unix(),
-		CanEdit:   user.CanEdit(c),
-		CanDelete: user.CanDelete(c),
-		Rate:      rate,
-		Vote:      vote,
+		original:       c,
+		Hcid:           c.Hcid,
+		Hpid:           c.Hpid,
+		FromInfo:       fromInfo,
+		ToInfo:         toInfo,
+		Message:        c.Message,
+		Lang:           c.Lang,
+		Time:           c.Time,
+		Timestamp:      c.Time.Unix(),
+		CanEdit:        user.CanEdit(c),
+		CanDelete:      user.CanDelete(c),
+		Rate:           rate,
+		Vote:           vote,
+		RevisionsCount: c.RevisionsNumber(),
 	}
 }
 
@@ -1121,19 +1122,20 @@ func (c *ProjectPostComment) GetTO(users ...*User) *ProjectPostCommentTO {
 	}
 	rate, vote := commentExtra(c.Hcid, true, user.ID())
 	return &ProjectPostCommentTO{
-		original:  c,
-		Hcid:      c.Hcid,
-		Hpid:      c.Hpid,
-		FromInfo:  fromInfo,
-		ToInfo:    toInfo,
-		Message:   c.Message,
-		Lang:      c.Lang,
-		Time:      c.Time,
-		Timestamp: c.Time.Unix(),
-		CanDelete: user.CanDelete(c),
-		CanEdit:   user.CanEdit(c),
-		Rate:      rate,
-		Vote:      vote,
+		original:       c,
+		Hcid:           c.Hcid,
+		Hpid:           c.Hpid,
+		FromInfo:       fromInfo,
+		ToInfo:         toInfo,
+		Message:        c.Message,
+		Lang:           c.Lang,
+		Time:           c.Time,
+		Timestamp:      c.Time.Unix(),
+		CanDelete:      user.CanDelete(c),
+		CanEdit:        user.CanEdit(c),
+		Rate:           rate,
+		Vote:           vote,
+		RevisionsCount: c.RevisionsNumber(),
 	}
 }
 

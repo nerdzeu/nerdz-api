@@ -35,6 +35,12 @@ func limit(c echo.Context) int {
 	return n
 }
 
+// directory reads the options of the lists of users and projects: order, n, offset
+func directory(c echo.Context) nerdz.DirectoryOptions {
+	offset, _ := strconv.Atoi(c.QueryParam("offset"))
+	return nerdz.DirectoryOptions{Order: c.QueryParam("order"), N: limit(c), Offset: offset}
+}
+
 func badRequest(c echo.Context, message string) error {
 	return c.JSON(http.StatusBadRequest, &rest.Response{
 		HumanMessage: message,
@@ -50,7 +56,9 @@ func Users() echo.HandlerFunc {
 	// swagger:route GET /search/users search user GetSearchUsers
 	//
 	// Returns the users whose username starts with q, or whose name contains q.
-	// Query parameters: q (required), n (max 50, default 20)
+	// Query parameters: q, n (max 50, default 20).
+	// Without q, returns the list of all the users: order is name (default), newest
+	// (registration time) or last (the last seen first); offset skips the first users.
 	//
 	//	Produces:
 	//	- application/json
@@ -65,11 +73,14 @@ func Users() echo.HandlerFunc {
 			return rest.InvalidScopeResponse("profile:read", c)
 		}
 		q := c.QueryParam("q")
-		if q == "" {
-			return badRequest(c, "q is required")
-		}
 		me := c.Get("me").(*nerdz.User)
-		users := rest.GetUsersInfo(me.SearchUsers(q, limit(c)))
+		var found []*nerdz.User
+		if q == "" {
+			found = me.UsersDirectory(directory(c))
+		} else {
+			found = me.SearchUsers(q, limit(c))
+		}
+		users := rest.GetUsersInfo(found)
 		if users == nil {
 			users = []*rest.UserInfo{}
 		}
@@ -83,7 +94,9 @@ func Projects() echo.HandlerFunc {
 	// swagger:route GET /search/projects search project GetSearchProjects
 	//
 	// Returns the projects whose name or description contains q.
-	// Query parameters: q (required), n (max 50, default 20)
+	// Query parameters: q, n (max 50, default 20).
+	// Without q, returns the list of all the projects: order is name (default) or newest
+	// (creation time); offset skips the first projects.
 	//
 	//	Produces:
 	//	- application/json
@@ -98,11 +111,14 @@ func Projects() echo.HandlerFunc {
 			return rest.InvalidScopeResponse("projects:read", c)
 		}
 		q := c.QueryParam("q")
-		if q == "" {
-			return badRequest(c, "q is required")
-		}
 		me := c.Get("me").(*nerdz.User)
-		projects := rest.GetProjectsInfo(me.SearchProjects(q, limit(c)))
+		var found []*nerdz.Project
+		if q == "" {
+			found = me.ProjectsDirectory(directory(c))
+		} else {
+			found = me.SearchProjects(q, limit(c))
+		}
+		projects := rest.GetProjectsInfo(found)
 		if projects == nil {
 			projects = []*rest.ProjectInfo{}
 		}
@@ -143,5 +159,33 @@ func Posts() echo.HandlerFunc {
 			postsTO = append(postsTO, p.GetTO(me))
 		}
 		return rest.SelectFields(postsTO, c)
+	}
+}
+
+// Trends handles the request and returns the trends: the most used hashtags and the last used
+func Trends() echo.HandlerFunc {
+
+	// swagger:route GET /search/trends search trends GetSearchTrends
+	//
+	// Returns the trends of the website: {"popular": the 10 most used hashtags, with the number of
+	// posts, "newest": the 10 last used hashtags, with the time}
+	//
+	//	Produces:
+	//	- application/json
+	//
+	//	Security:
+	//		oauth: messages:read
+	//
+	//	Responses:
+	//		default: apiResponse
+	return func(c echo.Context) error {
+		if !rest.IsGranted("messages:read", c) {
+			return rest.InvalidScopeResponse("messages:read", c)
+		}
+		trends, err := nerdz.Trends()
+		if err != nil {
+			return rest.Fail(c, http.StatusInternalServerError, "unable to read the trends")
+		}
+		return rest.Ok(c, trends)
 	}
 }

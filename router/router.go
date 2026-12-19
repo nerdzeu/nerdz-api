@@ -24,6 +24,7 @@ import (
 	"github.com/labstack/echo/v4/middleware"
 	"github.com/nerdzeu/nerdz-api/nerdz"
 	"github.com/nerdzeu/nerdz-api/oauth2"
+	"github.com/nerdzeu/nerdz-api/rest"
 	"github.com/nerdzeu/nerdz-api/rest/me"
 	"github.com/nerdzeu/nerdz-api/rest/project"
 	"github.com/nerdzeu/nerdz-api/rest/search"
@@ -118,6 +119,11 @@ func Init(enableLog bool) *echo.Echo {
 	usersG.DELETE("/:id/posts/:pid/locks", user.DeletePostLock(), user.SetPost())
 	usersG.POST("/:id/posts/:pid/locks/:target", user.NewPostUserLock(), user.SetPost())
 	usersG.DELETE("/:id/posts/:pid/locks/:target", user.DeletePostUserLock(), user.SetPost())
+	usersG.GET("/:id/posts/:pid/mutes", rest.MutedUsers("profile_messages:read"), user.SetPost())
+
+	usersG.POST("/:id/posts/:pid/close", rest.SetPostClosed("profile_messages:write", true), user.SetPost())
+	usersG.DELETE("/:id/posts/:pid/close", rest.SetPostClosed("profile_messages:write", false), user.SetPost())
+	usersG.GET("/:id/posts/:pid/revisions", rest.PostRevisions("profile_messages:read"), user.SetPost())
 	// uses setCommentList middleware
 	usersG.GET("/:id/posts/:pid/comments", user.PostComments(), user.SetPost(), setCommentList())
 	usersG.POST("/:id/posts/:pid/comments", user.NewPostComment(), user.SetPost())
@@ -128,6 +134,7 @@ func Init(enableLog bool) *echo.Echo {
 	// Votes
 	usersG.GET("/:id/posts/:pid/comments/:cid/votes", user.PostCommentVotes(), user.SetPost(), user.SetComment())
 	usersG.POST("/:id/posts/:pid/comments/:cid/votes", user.NewPostCommentVote(), user.SetPost(), user.SetComment())
+	usersG.GET("/:id/posts/:pid/comments/:cid/revisions", rest.CommentRevisions("profile_comments:read"), user.SetPost(), user.SetComment())
 
 	/**************************************************************************
 	* ROUTE /me
@@ -171,6 +178,8 @@ func Init(enableLog bool) *echo.Echo {
 	meG.DELETE("/devices/:token", me.DeleteDevice())
 	// Bookmarked posts
 	meG.GET("/bookmarks", me.Bookmarks())
+	meG.GET("/settings", me.Settings())
+	meG.PUT("/settings", me.UpdateSettings())
 	meG.GET("/pms", me.Conversations())
 	// uses setPmsOptions middleware
 	meG.GET("/pms/:other", me.Conversation(), setPmsOptions())
@@ -207,6 +216,11 @@ func Init(enableLog bool) *echo.Echo {
 	meG.DELETE("/posts/:pid/locks", me.DeletePostLock(), me.SetPost())
 	meG.POST("/posts/:pid/locks/:target", me.NewPostUserLock(), me.SetPost())
 	meG.DELETE("/posts/:pid/locks/:target", me.DeletePostUserLock(), me.SetPost())
+	meG.GET("/posts/:pid/mutes", rest.MutedUsers("profile_messages:read"), me.SetPost())
+
+	meG.POST("/posts/:pid/close", rest.SetPostClosed("profile_messages:write", true), me.SetPost())
+	meG.DELETE("/posts/:pid/close", rest.SetPostClosed("profile_messages:write", false), me.SetPost())
+	meG.GET("/posts/:pid/revisions", rest.PostRevisions("profile_messages:read"), me.SetPost())
 	// uses setCommentList middleware
 	meG.GET("/posts/:pid/comments", me.PostComments(), me.SetPost(), setCommentList())
 	meG.POST("/posts/:pid/comments", me.NewPostComment(), me.SetPost())
@@ -217,6 +231,7 @@ func Init(enableLog bool) *echo.Echo {
 	// Votes
 	meG.GET("/posts/:pid/comments/:cid/votes", me.PostCommentVotes(), me.SetPost(), me.SetComment())
 	meG.POST("/posts/:pid/comments/:cid/votes", me.NewPostCommentVote(), me.SetPost(), me.SetComment())
+	meG.GET("/posts/:pid/comments/:cid/revisions", rest.CommentRevisions("profile_comments:read"), me.SetPost(), me.SetComment())
 
 	/**************************************************************************
 	* ROUTE /projects/:id
@@ -228,6 +243,13 @@ func Init(enableLog bool) *echo.Echo {
 	projectG.GET("/:id", project.Info())
 	projectG.GET("/:id/members", project.Members())
 	projectG.GET("/:id/followers", project.Followers())
+	// administration: only the owner
+	projectG.PUT("/:id", project.Update())
+	projectG.DELETE("/:id", project.Delete())
+	projectG.POST("/:id/members/:target", project.NewMember())
+	projectG.DELETE("/:id/members/:target", project.DeleteMember())
+	// a new project: outside the group, that requires an existing project
+	basePath.POST("/projects", project.Create(), authorization())
 	// uses setPostlist middleware
 	projectG.GET("/:id/posts", project.Posts(), setPostlist())
 	projectG.POST("/:id/posts", project.NewPost())
@@ -253,6 +275,11 @@ func Init(enableLog bool) *echo.Echo {
 	projectG.DELETE("/:id/posts/:pid/locks", project.DeletePostLock(), project.SetPost())
 	projectG.POST("/:id/posts/:pid/locks/:target", project.NewPostUserLock(), project.SetPost())
 	projectG.DELETE("/:id/posts/:pid/locks/:target", project.DeletePostUserLock(), project.SetPost())
+	projectG.GET("/:id/posts/:pid/mutes", rest.MutedUsers("project_messages:read"), project.SetPost())
+
+	projectG.POST("/:id/posts/:pid/close", rest.SetPostClosed("project_messages:write", true), project.SetPost())
+	projectG.DELETE("/:id/posts/:pid/close", rest.SetPostClosed("project_messages:write", false), project.SetPost())
+	projectG.GET("/:id/posts/:pid/revisions", rest.PostRevisions("project_messages:read"), project.SetPost())
 	// uses setCommentList middleware
 	projectG.GET("/:id/posts/:pid/comments", project.PostComments(), project.SetPost(), setCommentList())
 	projectG.POST("/:id/posts/:pid/comments", project.NewPostComment(), project.SetPost())
@@ -263,6 +290,7 @@ func Init(enableLog bool) *echo.Echo {
 	// Votes
 	projectG.GET("/:id/posts/:pid/comments/:cid/votes", project.PostCommentVotes(), project.SetPost(), project.SetComment())
 	projectG.POST("/:id/posts/:pid/comments/:cid/votes", project.NewPostCommentVote(), project.SetPost(), project.SetComment())
+	projectG.GET("/:id/posts/:pid/comments/:cid/revisions", rest.CommentRevisions("project_comments:read"), project.SetPost(), project.SetComment())
 
 	/**************************************************************************
 	* ROUTE /search
@@ -273,6 +301,7 @@ func Init(enableLog bool) *echo.Echo {
 	searchG.GET("/users", search.Users())
 	searchG.GET("/projects", search.Projects())
 	searchG.GET("/posts", search.Posts(), setPostlist())
+	searchG.GET("/trends", search.Trends())
 
 	/**************************************************************************
 	* Stream API

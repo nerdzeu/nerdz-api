@@ -49,6 +49,9 @@ type NewMessage struct {
 	// in: body
 	Message string `json:"message"`
 	Lang    string `json:"lang,omitempty"`
+	// News marks a new post as news: the database keeps it only on the author's own board and,
+	// in a project, for its owner and members
+	News bool `json:"news,omitempty"`
 }
 
 // NewVote represent a new vote from the current user

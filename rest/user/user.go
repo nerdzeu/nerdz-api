@@ -156,6 +156,7 @@ func NewPost() echo.HandlerFunc {
 		post := nerdz.UserPost{}
 		post.Message = message.Message
 		post.Lang = message.Lang
+		post.News = message.News
 		post.To = c.Get("other").(*nerdz.User).ID()
 
 		// Send it

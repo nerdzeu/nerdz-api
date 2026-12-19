@@ -764,7 +764,9 @@ func (user *User) Unlurk(post ExistingPost) error {
 }
 
 // Lock lockes the specified post. If users are present, indiidual notifications
-// are disabled from the user presents in the users list.
+// are disabled from the user presents in the users list: their comments on the post don't
+// notify the user anymore ("from" is the muted user, "to" the user, as the database triggers
+// and the website read them).
 func (user *User) Lock(post ExistingPost, users ...*User) (*[]Lock, error) {
 	if post == nil {
 		return nil, errors.New("unable to lurk undefined post")
@@ -779,7 +781,7 @@ func (user *User) Lock(post ExistingPost, users ...*User) (*[]Lock, error) {
 		}
 		var locks []Lock
 		for _, other := range users {
-			lock := UserPostUserLock{From: user.ID(), To: other.ID(), Hpid: post.ID()}
+			lock := UserPostUserLock{From: other.ID(), To: user.ID(), Hpid: post.ID()}
 			if err := Db().Create(&lock); err != nil {
 				return nil, err
 			}
@@ -795,7 +797,7 @@ func (user *User) Lock(post ExistingPost, users ...*User) (*[]Lock, error) {
 		}
 		var locks []Lock
 		for _, other := range users {
-			lock := ProjectPostUserLock{From: user.ID(), To: other.ID(), Hpid: post.ID()}
+			lock := ProjectPostUserLock{From: other.ID(), To: user.ID(), Hpid: post.ID()}
 			if err := Db().Create(&lock); err != nil {
 				return nil, err
 			}
@@ -820,7 +822,7 @@ func (user *User) Unlock(post ExistingPost, users ...*User) error {
 			return Db().Where(&UserPostLock{User: user.ID(), Hpid: post.ID()}).Delete(UserPostLock{})
 		}
 		for _, other := range users {
-			err := Db().Where(&UserPostUserLock{From: user.ID(), To: other.ID(), Hpid: post.ID()}).Delete(UserPostUserLock{})
+			err := Db().Where(&UserPostUserLock{From: other.ID(), To: user.ID(), Hpid: post.ID()}).Delete(UserPostUserLock{})
 			if err != nil {
 				return err
 			}
@@ -832,7 +834,7 @@ func (user *User) Unlock(post ExistingPost, users ...*User) error {
 			return Db().Where(&ProjectPostLock{User: user.ID(), Hpid: post.ID()}).Delete(ProjectPostLock{})
 		}
 		for _, other := range users {
-			err := Db().Where(&ProjectPostUserLock{From: user.ID(), To: other.ID(), Hpid: post.ID()}).Delete(ProjectPostUserLock{})
+			err := Db().Where(&ProjectPostUserLock{From: other.ID(), To: user.ID(), Hpid: post.ID()}).Delete(ProjectPostUserLock{})
 			if err != nil {
 				return err
 			}

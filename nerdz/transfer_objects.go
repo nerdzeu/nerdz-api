@@ -397,6 +397,8 @@ type UserPostCommentTO struct {
 	Rate int `json:"rate"`
 	// Vote is the vote of the current user: -1, 0 or 1
 	Vote int8 `json:"vote"`
+	// RevisionsCount is the number of the earlier versions: the comment was edited
+	RevisionsCount uint8 `json:"revisions"`
 }
 
 // Original returns the original object of the TO
@@ -611,6 +613,8 @@ type ProjectPostCommentTO struct {
 	Rate int `json:"rate"`
 	// Vote is the vote of the current user: -1, 0 or 1
 	Vote int8 `json:"vote"`
+	// RevisionsCount is the number of the earlier versions: the comment was edited
+	RevisionsCount uint8 `json:"revisions"`
 }
 
 // Original returns the original object of the TO

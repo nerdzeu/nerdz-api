@@ -38,11 +38,11 @@ type ProjectFields struct {
 	Goal        string `json:"goal"`
 	Website     string `json:"website"`
 	Photo       string `json:"photo"`
-	// Private: only the members write in the project
+	// Private: only the users that are logged in see the project, as a private profile
 	Private bool `json:"private"`
-	// Open: everybody can write, without the owner's blacklist
+	// Open: everybody can write in the project, not only the owner and the members
 	Open bool `json:"open"`
-	// Visible: the project is listed and visible to everybody, not only to the members
+	// Visible: the project is listed and visible to everybody, not only to the owner and the members
 	Visible bool `json:"visible"`
 }
 

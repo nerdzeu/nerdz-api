@@ -54,7 +54,8 @@ func Create() echo.HandlerFunc {
 	// swagger:route POST /projects project create NewProject
 	//
 	// Creates a project owned by the current user: {"name", "description" (required), "goal",
-	// "website", "photo", "private", "open", "visible"}. Returns the project, as GET /projects/{id}.
+	// "website", "photo", "private", "open", "visible"}. Visible defaults to true, private and open
+	// to false. Returns the project, as GET /projects/{id}.
 	//
 	//	Consumes:
 	//	- application/json
@@ -71,7 +72,8 @@ func Create() echo.HandlerFunc {
 		if !rest.IsGranted("projects:write", c) {
 			return rest.InvalidScopeResponse("projects:write", c)
 		}
-		var fields nerdz.ProjectFields
+		// the defaults of the database, as on the website: listed, closed and public
+		fields := nerdz.ProjectFields{Visible: true}
 		if err := c.Bind(&fields); err != nil {
 			return rest.Fail(c, http.StatusBadRequest, "invalid project")
 		}

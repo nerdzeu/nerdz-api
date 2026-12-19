@@ -145,6 +145,13 @@ func TestRevisions(t *testing.T) {
 			if len(revisions) != 1 || revisions[0].Message != "a comment" {
 				t.Fatalf("comment revisions: %+v", revisions)
 			}
+			var edited struct {
+				Revisions int `json:"revisions"`
+			}
+			check(t, GETRequest(commentURL, admin), http.StatusOK, &edited)
+			if edited.Revisions != 1 {
+				t.Fatalf("comment revisions count %d, want 1", edited.Revisions)
+			}
 		})
 	}
 }
@@ -340,8 +347,9 @@ func TestProjectAdministration(t *testing.T) {
 	defer func() { _, _ = nerdz.Db().DB().Exec(`DELETE FROM groups WHERE name LIKE 'API test%'`) }()
 
 	var p projectData
+	// visible, as the database and the website default to, when not given
 	check(t, POSTRequest("/v1/projects", admin, `{"name": " API test <1> ", "description": "a <b>test</b>",
-		"goal": "testing", "website": "https://nerdz.eu", "visible": true}`), http.StatusOK, &p)
+		"goal": "testing", "website": "https://nerdz.eu"}`), http.StatusOK, &p)
 	if p.Info.ID == 0 || p.Info.Name != "API test &lt;1&gt;" || !p.Details.Owner || !p.Details.Visible ||
 		p.Details.Open || p.Details.Description != "a &lt;b&gt;test&lt;/b&gt;" || p.Details.Website != "https://nerdz.eu" {
 		t.Fatalf("new project: %+v", p)

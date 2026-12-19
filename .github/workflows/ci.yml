@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:13.2
+        image: postgres:18.7-trixie
         env:
           POSTGRES_PASSWORD: postgres
         ports:

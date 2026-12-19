@@ -4,7 +4,7 @@
 # Then write the configuration the tests read (CONF_FILE): ci/test.sh copies the template into
 # the database nerdz_test before each package, since the tests change the data. Locally:
 #
-#   docker run -d --name nerdz-api-test -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:5432:5432 postgres:13.2
+#   docker run -d --name nerdz-api-test -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:5432:5432 postgres:18.7-trixie
 #   git clone --depth 1 --recurse-submodules https://github.com/nerdzeu/nerdz.eu ../nerdz.eu   # NERDZPath: languages, templates
 #   ci/testdb.sh ../nerdz.eu > /tmp/nerdz-api-test.json
 #   CONF_FILE=/tmp/nerdz-api-test.json ci/test.sh

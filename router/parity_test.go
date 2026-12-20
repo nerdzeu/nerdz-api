@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/nerdzeu/nerdz-api/nerdz"
+	"github.com/nerdzeu/nerdz-api/router"
 )
 
 // tokenFor returns a valid access token of the user, with every scope, and removes it when the
@@ -122,7 +123,7 @@ func TestRevisions(t *testing.T) {
 			check(t, PUTRequest(endpoint, admin, `{"message": "second version"}`), http.StatusOK, &post)
 			check(t, PUTRequest(endpoint, admin, `{"message": "third version"}`), http.StatusOK, &post)
 			check(t, GETRequest(endpoint+"/revisions", admin), http.StatusOK, &revisions)
-			if len(revisions) != 2 || revisions[0].RevNo != 1 || revisions[0].Message != "first &lt;version&gt;" ||
+			if len(revisions) != 2 || revisions[0].RevNo != 1 || revisions[0].Message != "first <version>" ||
 				revisions[1].Message != "second version" || revisions[0].Timestamp == 0 {
 				t.Fatalf("revisions: %+v", revisions)
 			}
@@ -277,11 +278,11 @@ func TestSettings(t *testing.T) {
 		strings.Join(s.Interests, ",") != "Go,Postgres,C&C" || s.Surname != original.Surname {
 		t.Fatalf("settings: %+v", s.Settings)
 	}
-	// stored escaped, as the website stores them
+	// the biography (Markdown) stored as written, the interests escaped: as the website stores them
 	var biography, interest string
 	_ = nerdz.Db().DB().QueryRow(`SELECT biography FROM profiles WHERE counter = 1`).Scan(&biography)
 	_ = nerdz.Db().DB().QueryRow(`SELECT value FROM interests WHERE "from" = 1 AND value LIKE 'C%'`).Scan(&interest)
-	if biography != "I &lt;3 [b]NERDZ[/b] &amp; Go" || interest != "C&amp;C" {
+	if biography != "I <3 [b]NERDZ[/b] & Go" || interest != "C&amp;C" {
 		t.Fatalf("stored %q, %q", biography, interest)
 	}
 	// the profile shows them
@@ -351,7 +352,7 @@ func TestProjectAdministration(t *testing.T) {
 	check(t, POSTRequest("/v1/projects", admin, `{"name": " API test <1> ", "description": "a <b>test</b>",
 		"goal": "testing", "website": "https://nerdz.eu"}`), http.StatusOK, &p)
 	if p.Info.ID == 0 || p.Info.Name != "API test &lt;1&gt;" || !p.Details.Owner || !p.Details.Visible ||
-		p.Details.Open || p.Details.Description != "a &lt;b&gt;test&lt;/b&gt;" || p.Details.Website != "https://nerdz.eu" {
+		p.Details.Open || p.Details.Description != "a <b>test</b>" || p.Details.Website != "https://nerdz.eu" {
 		t.Fatalf("new project: %+v", p)
 	}
 	endpoint := fmt.Sprintf("/v1/projects/%d", p.Info.ID)
@@ -374,7 +375,7 @@ func TestProjectAdministration(t *testing.T) {
 	// only the owner changes it
 	check(t, PUTRequest(endpoint, mitchell, `{"description": "mine"}`), http.StatusForbidden, nil)
 	check(t, PUTRequest(endpoint, admin, `{"goal": "", "open": true, "website": ""}`), http.StatusOK, &p)
-	if p.Details.Goal != "" || !p.Details.Open || p.Details.Website != "" || p.Details.Description != "a &lt;b&gt;test&lt;/b&gt;" {
+	if p.Details.Goal != "" || !p.Details.Open || p.Details.Website != "" || p.Details.Description != "a <b>test</b>" {
 		t.Fatalf("updated project: %+v", p)
 	}
 	check(t, PUTRequest(endpoint, admin, `{"description": "  "}`), http.StatusBadRequest, nil)
@@ -527,5 +528,18 @@ func TestTrends(t *testing.T) {
 	}
 	if trends.Newest[0].Tag != "#BrandNewTag" {
 		t.Fatalf("newest: %+v", trends.Newest)
+	}
+}
+
+// Every response names the format of the messages, the ones without a valid token too: the
+// app renders and writes the messages of a server without the header as BBCode.
+func TestMessageFormatHeader(t *testing.T) {
+	admin := setUP().AccessToken
+	defer cleanUP()
+	for _, token := range []string{admin, "invalid"} {
+		res := GETRequest("/v1/me", token)
+		if got := res.Header().Get(router.MessageFormatHeader); got != "markdown" {
+			t.Errorf("%s with token %q: %q (status %d)", router.MessageFormatHeader, token, got, res.Code)
+		}
 	}
 }

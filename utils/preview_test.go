@@ -9,16 +9,18 @@ import (
 
 func TestPreview(t *testing.T) {
 	cases := map[string]string{
-		"hello [b]world[/b] &amp; &lt;you&gt;":                                                  "hello world & <you>",
-		"[commentquote=[user]a[/user]][commentquote=x]in[/commentquote]out[/commentquote] mine": "mine",
-		"see [spoiler]secret[/spoiler] [quote=bob]old[/quote]this":                              "see this",
-		"[img]http://x/y.png[/img]pic [url=http://e.eu]link[/url]":                              "pic link",
-		"[code=go]x := 1[/code]\n\n  spaced":                                                    "x := 1 spaced",
+		"hello **world** & <you>": "hello world & <you>",
+		"[commentquote=[user]a[/user]]\n[commentquote=x]\nin\n[/commentquote]\nout\n[/commentquote]\nmine": "mine",
+		"see\n[spoiler]\nsecret\n[/spoiler]\n> old\n\nthis":                                                "see this",
+		"![alt](http://x/y.png) pic [link](http://e.eu) <https://a.eu>":                                    "alt pic link https://a.eu",
+		"```go\nx := 1\n```\n\n  spaced":                                                                   "x := 1 spaced",
+		"# Title\n- one\n1. two\n***\n| a | b |\n|---|---|":                                                "Title one two a b",
+		"[user]bob[/user] <small>small</small> *i* _u_ ~~s~~ `c`":                                          "bob small i u s c",
+		`\*not\* \_this\_`: "*not* _this_",
 		// cut inside a quote or a spoiler: the rest is hidden, not its header or its text
-		"[commentquote=[user]strcmp[/user] [small][url=&quot;https://www.nerdz.eu/a.1#c1&quot;]→ c1[/url][/small]]se serve": "",
-		"reply [commentquote=[user]a[/user]]x[/commentquote] mine [commentquote=[user]b[/user] [small]→":                    "reply mine",
-		"look [spoiler]the killer is": "look",
-		"[QUOTE=bob]old":              "",
+		"[commentquote=[user]strcmp[/user] <small>[→ c1](/a.1#c1)</small>]\nse serve":                           "",
+		"reply\n[commentquote=[user]a[/user]]\nx\n[/commentquote]\nmine\n[commentquote=[user]b[/user] <small>→": "reply mine",
+		"look\n[spoiler]\nthe killer is": "look",
 	}
 	for in, want := range cases {
 		if got := utils.Preview(in); got != want {

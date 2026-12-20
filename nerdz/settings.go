@@ -176,7 +176,8 @@ func (user *User) Settings() (*Settings, error) {
 	}
 	s.BirthDate = birth.Format("2006-01-02")
 	s.Quotes = quotes
-	for _, field := range []*string{&s.Name, &s.Surname, &s.Dateformat, &s.Biography, &s.Quotes,
+	// the biography is Markdown, stored as written; the other fields are stored escaped
+	for _, field := range []*string{&s.Name, &s.Surname, &s.Dateformat, &s.Quotes,
 		&s.Website, &s.Github, &s.Skype, &s.Jabber, &s.Telegram, &s.Facebook, &s.Twitter,
 		&s.Steam, &s.Userscript} {
 		*field = html.UnescapeString(*field)
@@ -266,7 +267,11 @@ func (s *SettingsUpdate) validate() (users, profiles []assignment, err error) {
 		profiles = append(profiles, assignment{"dateformat", v})
 	}
 	if s.Biography != nil {
-		profiles = append(profiles, assignment{"biography", text(s.Biography)})
+		// Markdown, stored as written
+		if !utf8.ValidString(*s.Biography) {
+			return nil, nil, invalid("biography: not valid")
+		}
+		profiles = append(profiles, assignment{"biography", strings.TrimSpace(*s.Biography)})
 	}
 	if s.Quotes != nil {
 		profiles = append(profiles, assignment{"quotes", text(s.Quotes)})

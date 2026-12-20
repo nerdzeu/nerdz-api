@@ -36,6 +36,15 @@ import (
 // VERSION is the API version and base path of requests: /v<VERSION>/
 const VERSION = 1
 
+// MessageFormatHeader is the header of every response that names MessageFormat, the format
+// of the messages (posts, comments, private messages, biographies, the descriptions and the
+// goals of the projects) the API returns and stores. A server without it has BBCode,
+// escaped for HTML.
+const MessageFormatHeader = "X-Nerdz-Message-Format"
+
+// MessageFormat is the format of the messages: Markdown, stored as written
+const MessageFormat = "markdown"
+
 // Init configures the router and returns the *echo.Echo struct
 // enableLog set to true enable echo middleware logger
 func Init(enableLog bool) *echo.Echo {
@@ -44,6 +53,14 @@ func Init(enableLog bool) *echo.Echo {
 		e.Use(requestLogger())
 	}
 	e.Pre(middleware.RemoveTrailingSlash())
+	// the messages are Markdown, stored as written (before: BBCode, escaped for HTML): the
+	// clients read the format of the server here, on any response
+	e.Pre(func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c echo.Context) error {
+			c.Response().Header().Set(MessageFormatHeader, MessageFormat)
+			return next(c)
+		}
+	})
 
 	// Create the Authorization server for OAuth2
 	authConfig := osin.NewServerConfig()

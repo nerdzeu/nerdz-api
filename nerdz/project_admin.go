@@ -98,7 +98,8 @@ func validateProjectName(name string) error {
 }
 
 // projectText validates the description, the goal, the website and the photo, and returns
-// them escaped for HTML as the database stores them
+// them as the database stores them: the description and the goal (Markdown) as written, the
+// links escaped for HTML
 func projectText(description, goal, website, photo string) ([]string, error) {
 	description, goal = strings.TrimSpace(description), strings.TrimSpace(goal)
 	website, photo = strings.TrimSpace(website), strings.TrimSpace(photo)
@@ -116,8 +117,7 @@ func projectText(description, goal, website, photo string) ([]string, error) {
 			return nil, invalidProject("%s: too long", link.name)
 		}
 	}
-	return []string{html.EscapeString(description), html.EscapeString(goal),
-		html.EscapeString(website), html.EscapeString(photo)}, nil
+	return []string{description, goal, html.EscapeString(website), html.EscapeString(photo)}, nil
 }
 
 func nullable(value string) sql.NullString {
@@ -188,14 +188,18 @@ func (user *User) UpdateProject(project *Project, u *ProjectUpdate) error {
 	if err := user.isOwner(project); err != nil {
 		return err
 	}
-	value := func(v *string, current string) string {
-		if v == nil {
+	// the description and the goal are Markdown, stored as written; the links are stored escaped
+	value := func(v *string, current string, escaped bool) string {
+		if v != nil {
+			return *v
+		}
+		if escaped {
 			return html.UnescapeString(current)
 		}
-		return *v
+		return current
 	}
-	text, err := projectText(value(u.Description, project.Description), value(u.Goal, project.Goal),
-		value(u.Website, project.Website.String), value(u.Photo, project.Photo.String))
+	text, err := projectText(value(u.Description, project.Description, false), value(u.Goal, project.Goal, false),
+		value(u.Website, project.Website.String, true), value(u.Photo, project.Photo.String, true))
 	if err != nil {
 		return err
 	}

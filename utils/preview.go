@@ -35,7 +35,7 @@ var (
 	quoteLine = regexp.MustCompile(`(?m)^ {0,3}>.*$`)
 	fence     = regexp.MustCompile(`(?m)^ {0,3}(?:` + "```" + `|~~~)[^\n]*$`)
 	image     = regexp.MustCompile(`!\[([^\]]*)\]\([^)]*\)`)
-	link      = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`)
+	link      = regexp.MustCompile(`\[([^\]]*)\]\(([^)]*)\)`)
 	autolink  = regexp.MustCompile(`<((?:https?://|mailto:)[^<>\s]*)>`)
 	kept      = regexp.MustCompile(`(?i)\[/?(?:user|project)\]|\[wat\]|</?(?:small|big|u|b|i|del)>`)
 	blockMark = regexp.MustCompile(`(?m)^ {0,3}(?:#{1,6}[ \t]+|[-+*][ \t]+|\d{1,9}[.)][ \t]+|(?:[-*_][ \t]*){3,}$|\|?(?:[ \t]*:?-+:?[ \t]*\|)+[ \t]*:?-*:?[ \t]*$)`)
@@ -55,7 +55,14 @@ func Preview(message string) string {
 	text = quoteLine.ReplaceAllString(text, " ")
 	text = fence.ReplaceAllString(text, " ")
 	text = image.ReplaceAllString(text, "$1")
-	text = link.ReplaceAllString(text, "$1")
+	// a link without text shows where it goes
+	text = link.ReplaceAllStringFunc(text, func(m string) string {
+		parts := link.FindStringSubmatch(m)
+		if strings.TrimSpace(parts[1]) == "" {
+			return strings.TrimSpace(parts[2])
+		}
+		return parts[1]
+	})
 	text = autolink.ReplaceAllString(text, "$1")
 	text = kept.ReplaceAllString(text, "")
 	text = blockMark.ReplaceAllString(text, "")

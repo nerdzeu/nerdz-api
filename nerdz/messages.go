@@ -18,7 +18,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 package nerdz
 
 import (
-	"html"
 	"net/url"
 
 	"github.com/galeone/igor"
@@ -128,7 +127,8 @@ func createMessage(message newMessage, sender, reference uint64, text, language 
 	message.ClearDefaults()
 	message.SetSender(sender)
 	message.SetReference(reference)
-	message.SetText(html.EscapeString(text))
+	// Markdown, stored as written: the clients render it (nerdz.eu Markdown::render)
+	message.SetText(text)
 	return message.SetLanguage(language)
 }
 

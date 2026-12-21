@@ -316,6 +316,10 @@ type PostTO struct {
 	Vote int8 `json:"vote"`
 	// Locked is true when the current user does not receive notifications for this post
 	Locked bool `json:"locked"`
+	// MatchedComments are, in the results of a search (/search/posts), the comments of the
+	// post that matched (UserPostCommentTO or ProjectPostCommentTO, oldest first): empty when
+	// only the post matched. null everywhere else.
+	MatchedComments []interface{} `json:"matchedComments,omitempty"`
 }
 
 // Original returns the original object of the TO

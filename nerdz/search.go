@@ -18,10 +18,13 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 package nerdz
 
 import (
+	"regexp"
 	"strings"
 	"time"
 
+	"github.com/galeone/igor"
 	"github.com/labstack/gommon/log"
+	"github.com/lib/pq"
 )
 
 // likePattern escapes the LIKE wildcards in s
@@ -88,31 +91,149 @@ func (user *User) SearchProjects(q string, n int) []*Project {
 	return ret
 }
 
-// SearchPosts returns the posts the user can see that contain q.
-// When q starts with # (or hashtag is true) the posts tagged with q are returned.
-// Pagination works like Home (options.Older, options.OlderModel).
-func (user *User) SearchPosts(q string, hashtag bool, options PostlistOptions) *[]Message {
+// MaxMatchedComments is the most comments that SearchPosts returns with a post
+const MaxMatchedComments = 5
+
+// SearchOptions are the options of SearchPosts
+type SearchOptions struct {
+	PostlistOptions
+	// Hashtag: q is a hashtag (it is, when it starts with #)
+	Hashtag bool
+	// Relevance orders the posts by relevance, the newest first among the equal ones, and not
+	// by time. The pages are then Offset, not Older and Newer (ignored).
+	Relevance bool
+	Offset    int
+}
+
+// SearchResult is a post that matched a search, with its comments that matched
+type SearchResult struct {
+	Message
+	// Comments are the comments that matched (at most MaxMatchedComments, oldest first):
+	// a post matches when its comments do.
+	Comments []ExistingComment
+}
+
+// hashtagPattern is a valid hashtag, without #: the hashtag function of the database
+var hashtagPattern = regexp.MustCompile(`^[\p{L}\p{N}_]{1,44}$`)
+
+// SearchPosts returns the posts the user can see that match q, or that have comments that match q:
+// their words match the words of q (full text search, in the language of the post: the
+// language of its comments) or they contain q as written, case ignored. The comments written
+// by the users in the blacklist are not read.
+// When q starts with # (or options.Hashtag is true) the posts tagged with q are returned: a
+// hashtag in a comment tags the post.
+// Pagination works like Home (options.Older, options.OlderModel), or with options.Offset when
+// options.Relevance.
+func (user *User) SearchPosts(q string, options SearchOptions) []SearchResult {
 	q = strings.TrimSpace(q)
-	var posts []Message
 	if q == "" {
-		return &posts
+		return nil
 	}
-	query := user.homeQuery()
-	if hashtag || strings.HasPrefix(q, "#") {
+	hashtag := options.Hashtag || strings.HasPrefix(q, "#")
+	var query *igor.Database
+	if hashtag {
 		tag := "#" + strings.TrimLeft(q, "#")
-		query = query.Where(`CASE type
+		query = user.homeQuery().Where(`CASE type
             WHEN 1 THEN hpid IN (SELECT u_hpid FROM posts_classification WHERE u_hpid IS NOT NULL AND lower(tag) = lower(?))
             ELSE hpid IN (SELECT g_hpid FROM posts_classification WHERE g_hpid IS NOT NULL AND lower(tag) = lower(?))
             END`, tag, tag)
+		options.Relevance = false
 	} else {
-		query = query.Where(`message ILIKE '%' || ? || '%'`, likePattern(q))
+		// matches: the posts that match, with their best rank (search_matches, 010_search.sql)
+		query = user.homeConditions(Db().
+			CTE(`WITH blist AS (SELECT "to" FROM blacklist WHERE "from" = ?),
+            matches AS (SELECT type AS mtype, hpid AS mhpid, max(rank) AS mrank FROM search_matches(?, ?, ?) GROUP BY 1, 2)`,
+				user.ID(), q, user.ID(), options.Relevance).
+			Table(Message{}.TableName()).
+			Joins(`JOIN matches ON matches.mtype = messages.type AND matches.mhpid = messages.hpid`))
+		if options.Relevance {
+			query = query.Order("mrank DESC, time DESC")
+		} else {
+			query = query.Order("time DESC")
+		}
 	}
-	options.Model = Message{}
-	query = postlistQueryBuilder(query, options, user)
+	postlist := options.PostlistOptions
+	postlist.Model = Message{}
+	if options.Relevance {
+		postlist.Older, postlist.Newer = 0, 0
+		if options.Offset > 0 {
+			query = query.Offset(options.Offset)
+		}
+	}
+	query = postlistQueryBuilder(query, postlist, user)
+	var posts []Message
 	if err := query.Scan(&posts); err != nil {
 		log.Errorf("(SearchPosts) Error in query.Scan: %s", err)
+		return nil
 	}
-	return &posts
+	results := make([]SearchResult, len(posts))
+	for i := range posts {
+		results[i].Message = posts[i]
+	}
+	user.matchedComments(results, q, hashtag)
+	return results
+}
+
+// matchedComments fills the Comments of results: the comments that match q (as in search_matches),
+// or that have the hashtag q
+func (user *User) matchedComments(results []SearchResult, q string, hashtag bool) {
+	condition := `(search_vector(lang, message) @@ search_query($3) OR message ILIKE search_pattern($3))`
+	if hashtag {
+		tag := strings.TrimLeft(q, "#")
+		if !hashtagPattern.MatchString(tag) {
+			return
+		}
+		// the tag is letters, digits and _: nothing to escape
+		condition = `message ~* $3`
+		q = `(^|[^[:alnum:]_])#` + tag + `([^[:alnum:]_]|$)`
+	}
+	for _, postType := range []uint8{UserPostID, ProjectPostID} {
+		var hpids []uint64
+		index := map[uint64]int{}
+		for i, result := range results {
+			if result.Type == postType {
+				hpids = append(hpids, result.Hpid)
+				index[result.Hpid] = i
+			}
+		}
+		if len(hpids) == 0 {
+			continue
+		}
+		table := UserPostComment{}.TableName()
+		if postType == ProjectPostID {
+			table = ProjectPostComment{}.TableName()
+		}
+		rows, err := Db().DB().Query(`SELECT hcid, hpid FROM `+table+`
+            WHERE hpid = ANY($1) AND "from" NOT IN (SELECT "to" FROM blacklist WHERE "from" = $2) AND `+condition+`
+            ORDER BY hcid`, pq.Array(hpids), user.ID(), q)
+		if err != nil {
+			log.Errorf("(SearchPosts) matched comments: %s", err)
+			continue
+		}
+		for rows.Next() {
+			var hcid, hpid uint64
+			if rows.Scan(&hcid, &hpid) != nil {
+				continue
+			}
+			result := &results[index[hpid]]
+			if len(result.Comments) >= MaxMatchedComments {
+				continue
+			}
+			var comment ExistingComment
+			if postType == UserPostID {
+				comment, err = NewUserPostComment(hcid)
+			} else {
+				comment, err = NewProjectPostComment(hcid)
+			}
+			if err == nil {
+				result.Comments = append(result.Comments, comment)
+			}
+		}
+		if err := rows.Err(); err != nil {
+			log.Errorf("(SearchPosts) matched comments: %s", err)
+		}
+		_ = rows.Close()
+	}
 }
 
 // Bookmarks returns at most n posts bookmarked by the user, bookmarked before the

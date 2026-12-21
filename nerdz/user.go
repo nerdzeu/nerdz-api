@@ -288,24 +288,30 @@ func (user *User) UserHome(options PostlistOptions) *[]UserPost {
 
 // homeQuery returns the query of the posts (from users and projects) the user can see
 func (user *User) homeQuery() *igor.Database {
-	var message Message
-	return Db().
+	return user.homeConditions(Db().
 		CTE(`WITH blist AS (SELECT "to" FROM blacklist WHERE "from" = ?)`, user.ID()). // WITH cte
-		Table(message.TableName()).                                                    // select * from messages
-		Where(`"from" NOT IN (SELECT * FROM blist) AND
-		CASE type
-		WHEN 1 THEN "to" NOT IN (SELECT * FROM blist)
+		Table(Message{}.TableName())).                                                 // select * from messages
+		Order("time DESC")
+}
+
+// homeConditions adds to query, a query on the messages view with the CTE blist (the blacklist
+// of the user), the conditions of the messages the user can see in the home.
+// The "to" of the subqueries is qualified: in groups_members and groups_owners "to" alone is
+// their own column.
+func (user *User) homeConditions(query *igor.Database) *igor.Database {
+	return query.Where(`messages."from" NOT IN (SELECT * FROM blist) AND
+		CASE messages.type
+		WHEN 1 THEN messages."to" NOT IN (SELECT * FROM blist)
 		ELSE ( -- groups conditions
-			TRUE IN (SELECT visible FROM groups g WHERE g.counter = "to")
+			TRUE IN (SELECT visible FROM groups g WHERE g.counter = messages."to")
 			OR
 			(? IN (
-				SELECT "from" FROM groups_members gm WHERE gm."to" = "to"
+				SELECT "from" FROM groups_members gm WHERE gm."to" = messages."to"
 				UNION ALL
-				SELECT "from" FROM groups_owners go WHERE go."to" = "to")
+				SELECT "from" FROM groups_owners go WHERE go."to" = messages."to")
 			)
 		)
-		END`, user.ID()).
-		Order("time DESC")
+		END`, user.ID())
 }
 
 // Home returns a slice of Post representing the user home. Posts are

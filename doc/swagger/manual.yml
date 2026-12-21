@@ -61,3 +61,6 @@ securityDefinitions:
 
         base:read: Grants complete read permissions.
         base:write: Grants complete write permissions.
+
+        media:read: Grants read access to the user media (the images and videos uploaded to /v1/media).
+        media:write: Grants write access to the user media, upload and delete. Note that this scope includes media:read.

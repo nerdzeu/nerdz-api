@@ -12126,6 +12126,8 @@
                 "following:write": "Grants write access to user following.",
                 "friends:read": "Grants read access to user friends.",
                 "friends:write": "Grants write access to user friends.",
+                "media:read": "Grants read access to the user media (the images and videos uploaded to /v1/media).",
+                "media:write": "Grants write access to the user media, upload and delete. Note that this scope includes media:read.",
                 "messages:read": "Grants read access to messages in home, profiles and projects. Note that this scope includes profile_messages:read and project_messages:read.",
                 "messages:write": "Grants write access to messages on profiles and projects. Note that this scope includes profile_messages:write and project_messages:write.",
                 "notifications:read": "Grants read access to user notifications.",

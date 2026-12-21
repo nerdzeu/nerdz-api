@@ -83,7 +83,8 @@ func TestAuthorizeOperationsAndGetCient(t *testing.T) {
 	}
 
 	authorize := authorizeInvlid
-	authorize.Scope = "profile:read notifications:read,write profile_messages:write"
+	// media: the scope of the media host (nerdzeu/nerdz-media), that the apps ask for too
+	authorize.Scope = "profile:read notifications:read,write profile_messages:write media:write"
 
 	if err = store.SaveAuthorize(authorize); err != nil {
 		t.Fatalf("should work, but got: %s\n", err.Error())

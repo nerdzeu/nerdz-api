@@ -12118,8 +12118,8 @@
             "flow": "implicit",
             "authorizationUrl": "https://www.nerdz.eu/oauth2/authorize.php?client_id=CLIENT-ID&redirect_uri=REDIRECT-URI&response_type=token",
             "scopes": {
-                "base:read": "Grants complete read permissions, media excluded.",
-                "base:write": "Grants complete write permissions, media excluded.",
+                "base:read": "Grants complete read permissions.",
+                "base:write": "Grants complete write permissions.",
                 "followers:read": "Grants read access to user followers.",
                 "followers:write": "Grants write access to user followers.",
                 "following:read": "Grants read access to user following.",

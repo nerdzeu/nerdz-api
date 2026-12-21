@@ -18,11 +18,15 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 package oauth2
 
 import (
-	"crypto/sha1"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/labstack/echo/v4"
 	"github.com/nerdzeu/nerdz-api/nerdz"
@@ -31,6 +35,34 @@ import (
 )
 
 var oauth *osin.Server
+
+// authorizedCodeTTL is how long the user has to approve a request on the website's
+// authorize page: the code the page signs expires after it
+const authorizedCodeTTL = 15 * time.Minute
+
+// AuthorizedCode is the proof, signed by the website (oauth2/authorize.php, User::authorizedCode),
+// that the user approved this request: "<expires>.<mac>", where mac is the hex HMAC-SHA256,
+// keyed with the user's password hash, of "<user id>|<client_id>|<redirect_uri>|<scope>|<expires>"
+// (expires: unix seconds). It is bound to the request and expires, so a leaked one (it travels in
+// a URL) can't authorize anything else.
+func AuthorizedCode(user *nerdz.User, clientID, redirectURI, scope string, expires int64) string {
+	mac := hmac.New(sha256.New, []byte(user.Password))
+	_, _ = fmt.Fprintf(mac, "%d|%s|%s|%s|%d", user.ID(), clientID, redirectURI, scope, expires)
+	return strconv.FormatInt(expires, 10) + "." + hex.EncodeToString(mac.Sum(nil))
+}
+
+// ValidAuthorizedCode reports whether code is the AuthorizedCode of this request, not expired at now
+func ValidAuthorizedCode(code string, user *nerdz.User, clientID, redirectURI, scope string, now time.Time) bool {
+	before, _, found := strings.Cut(code, ".")
+	if !found || user == nil || user.Password == "" {
+		return false
+	}
+	expires, err := strconv.ParseInt(before, 10, 64)
+	if err != nil || now.Unix() > expires || time.Unix(expires, 0).Sub(now) > authorizedCodeTTL {
+		return false
+	}
+	return hmac.Equal([]byte(code), []byte(AuthorizedCode(user, clientID, redirectURI, scope, expires)))
+}
 
 // Init initialize OAuth2 Authorization server. This is the first function to call before using OAuth2
 func Init(server *osin.Server) {
@@ -73,13 +105,13 @@ func Authorize() echo.HandlerFunc {
 						Success:      false,
 					})
 				}
-				sha1_sum := fmt.Sprintf("%x", sha1.Sum([]byte(user.Username+user.Password+user.Email)))
-				if sha1_sum != c.QueryParam("authorized_code") {
-					message := "invalid authorization code"
-					return c.JSON(http.StatusInternalServerError, &rest.Response{
+				if !ValidAuthorizedCode(c.QueryParam("authorized_code"), user, c.QueryParam("client_id"),
+					c.QueryParam("redirect_uri"), c.QueryParam("scope"), time.Now()) {
+					message := "invalid or expired authorization code"
+					return c.JSON(http.StatusForbidden, &rest.Response{
 						HumanMessage: message,
 						Message:      message,
-						Status:       http.StatusInternalServerError,
+						Status:       http.StatusForbidden,
 						Success:      false,
 					})
 				}

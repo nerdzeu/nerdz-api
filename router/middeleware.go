@@ -103,6 +103,10 @@ func authorization() echo.MiddlewareFunc {
 			for _, s := range scopes {
 				//parts[0] = <scope>, parts[1] = <rw>
 				parts := strings.Split(s, ":")
+				if len(parts) != 2 {
+					// not a scope (an empty scope string, or a malformed one): it grants nothing
+					continue
+				}
 				rw := strings.Split(parts[1], ",")
 				for _, perm := range rw {
 					fullScopes = append(fullScopes, parts[0]+":"+perm)

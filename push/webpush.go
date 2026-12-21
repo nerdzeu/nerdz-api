@@ -129,7 +129,12 @@ func (w *WebPush) send(d nerdz.PushDevice, title, body string, data map[string]s
 			delete(message, "message")
 		} else {
 			runes := []rune(message["body"])
-			message["body"] = string(runes[:len(runes)*3/4]) + "…"
+			if len(runes) <= 1 {
+				// the body can't get shorter: the other fields alone don't fit
+				return fmt.Errorf("push message of %d bytes doesn't fit in a record", len(plain))
+			}
+			// at least one rune shorter each time, "…" included: a short body would stay as it is
+			message["body"] = string(runes[:min(len(runes)*3/4, len(runes)-2)]) + "…"
 		}
 		plain, err = json.Marshal(message)
 	}

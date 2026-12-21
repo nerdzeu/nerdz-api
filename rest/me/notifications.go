@@ -152,7 +152,10 @@ func ReadNotifications() echo.HandlerFunc {
 			From uint64 `json:"from"`
 			To   uint64 `json:"to"`
 		}
-		_ = c.Bind(&body)
+		// an empty body marks every notification read: a body that isn't valid must not
+		if err := c.Bind(&body); err != nil {
+			return fail(c, http.StatusBadRequest, "invalid request body: "+err.Error())
+		}
 		me := c.Get("me").(*nerdz.User)
 		var err error
 		switch {

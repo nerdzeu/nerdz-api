@@ -486,7 +486,7 @@ func EditPostComment() echo.HandlerFunc {
 
 		// Update filds
 		comment.Message = message.Message
-		if comment.Lang != "" {
+		if message.Lang != "" {
 			comment.Lang = message.Lang
 		}
 

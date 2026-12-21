@@ -283,6 +283,24 @@ func TestSendLongMessage(t *testing.T) {
 	}
 }
 
+// TestSendTooLongData: when the other fields alone don't fit, send gives up (it looped forever)
+func TestSendTooLongData(t *testing.T) {
+	ua := newUserAgent(t)
+	srv, _, _ := distributor(t)
+	w := newTestWebPush(t, srv)
+	data := map[string]string{"type": "pm", "url": strings.Repeat("x", maxRecord)}
+	done := make(chan error, 1)
+	go func() { done <- w.send(ua.device(srv.URL), "admin", "ciao", data) }()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Fatal("a message larger than a record was sent")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("send doesn't return")
+	}
+}
+
 func TestCheckEndpoint(t *testing.T) {
 	for endpoint, valid := range map[string]bool{
 		"https://ntfy.sh/upAbCdEf?up=1":          true,

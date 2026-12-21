@@ -88,6 +88,8 @@ var scopes = []string{
 	"profile_comments",
 	"project_comments",
 	"base", // access to every scope above
+	// the media host (nerdzeu/nerdz-media), that checks it itself: not in base
+	"media",
 }
 
 // initConfiguration initialize the API parsing the configuration file

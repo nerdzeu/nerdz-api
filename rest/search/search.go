@@ -131,9 +131,16 @@ func Posts() echo.HandlerFunc {
 
 	// swagger:route GET /search/posts search post GetSearchPosts
 	//
-	// Returns the posts (from profiles and projects) that contain q, newest first.
-	// When q starts with # or the parameter hashtag is set, returns the posts tagged with q.
-	// Pagination works like /me/home: older and olderType.
+	// Returns the posts (from profiles and projects) that match q, or whose comments match q:
+	// their words match the words of q, in any language (full text search: "a phrase",
+	// -excluded, or), or they contain q as written, case ignored. Each post has in
+	// matchedComments its comments that matched (at most 5, oldest first; empty when only the
+	// post matched). The comments of the users in the blacklist are not read.
+	// When q starts with # or the parameter hashtag is set, returns the posts tagged with q
+	// (a hashtag in a comment tags the post), matchedComments the comments with the hashtag.
+	// order: newest (default), the newest first, pagination like /me/home (older and
+	// olderType); or relevance, the best matches first, pagination with offset (n per page).
+	// Hashtags are in the newest order only.
 	//
 	//	Produces:
 	//	- application/json
@@ -151,12 +158,31 @@ func Posts() echo.HandlerFunc {
 		if q == "" {
 			return badRequest(c, "q is required")
 		}
+		order := c.QueryParam("order")
+		if order != "" && order != "newest" && order != "relevance" {
+			return badRequest(c, `order is "newest" or "relevance"`)
+		}
+		offset, _ := strconv.Atoi(c.QueryParam("offset"))
 		me := c.Get("me").(*nerdz.User)
-		options := c.Get("postlistOptions").(*nerdz.PostlistOptions)
-		posts := me.SearchPosts(q, c.QueryParam("hashtag") != "", *options)
+		options := nerdz.SearchOptions{
+			PostlistOptions: *c.Get("postlistOptions").(*nerdz.PostlistOptions),
+			Hashtag:         c.QueryParam("hashtag") != "",
+			Relevance:       order == "relevance",
+			Offset:          offset,
+		}
 		postsTO := []*nerdz.PostTO{}
-		for _, p := range *posts {
-			postsTO = append(postsTO, p.GetTO(me))
+		for _, result := range me.SearchPosts(q, options) {
+			post := result.GetTO(me)
+			post.MatchedComments = []interface{}{}
+			for _, comment := range result.Comments {
+				switch comment := comment.(type) {
+				case *nerdz.UserPostComment:
+					post.MatchedComments = append(post.MatchedComments, comment.GetTO(me))
+				case *nerdz.ProjectPostComment:
+					post.MatchedComments = append(post.MatchedComments, comment.GetTO(me))
+				}
+			}
+			postsTO = append(postsTO, post)
 		}
 		return rest.SelectFields(postsTO, c)
 	}

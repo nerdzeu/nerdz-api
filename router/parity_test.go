@@ -543,3 +543,50 @@ func TestMessageFormatHeader(t *testing.T) {
 		}
 	}
 }
+
+func TestSearchPosts(t *testing.T) {
+	admin := setUP().AccessToken
+	defer cleanUP()
+	mitchell := tokenFor(t, 3)
+
+	var post postData
+	check(t, POSTRequest("/v1/me/posts", admin, `{"message": "a post to search in", "lang": "en"}`), http.StatusOK, &post)
+	var comment struct {
+		Hcid uint64 `json:"hcid"`
+		Lang string `json:"lang"`
+	}
+	check(t, POSTRequest(fmt.Sprintf("/v1/users/admin/posts/%d/comments", post.Pid), mitchell,
+		`{"message": "the platypuses swim", "lang": "it"}`), http.StatusOK, &comment)
+	if comment.Lang != "en" {
+		t.Fatalf("the comment should have the language of the post (en), got %q", comment.Lang)
+	}
+
+	type result struct {
+		Hpid            uint64 `json:"hpid"`
+		MatchedComments []struct {
+			Hcid uint64 `json:"hcid"`
+		} `json:"matchedComments"`
+	}
+	for _, query := range []string{"q=platypus", "q=platypus&order=relevance", "q=PLATYPUSES+swim&order=newest"} {
+		var results []result
+		check(t, GETRequest("/v1/search/posts?"+query, admin), http.StatusOK, &results)
+		found := false
+		for _, r := range results {
+			if r.Hpid == post.Hpid {
+				found = len(r.MatchedComments) == 1 && r.MatchedComments[0].Hcid == comment.Hcid
+			}
+		}
+		if !found {
+			t.Fatalf("%s: the post %d should be found with the comment %d: %+v", query, post.Hpid, comment.Hcid, results)
+		}
+	}
+
+	// the post that matches has no matched comments, but the list is there
+	var results []map[string]json.RawMessage
+	check(t, GETRequest("/v1/search/posts?q=search+in", admin), http.StatusOK, &results)
+	if len(results) == 0 || string(results[0]["matchedComments"]) != "[]" {
+		t.Fatalf("matchedComments should be an empty list: %+v", results)
+	}
+
+	check(t, GETRequest("/v1/search/posts?q=platypus&order=best", admin), http.StatusBadRequest, nil)
+}

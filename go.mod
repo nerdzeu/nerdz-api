@@ -9,6 +9,7 @@ require (
 	github.com/lib/pq v1.12.3
 	github.com/openshift/osin v1.0.1
 	github.com/rs/cors v1.11.1
+	github.com/yuin/goldmark v1.8.8
 	golang.org/x/net v0.65.0
 	golang.org/x/oauth2 v0.38.0
 )

@@ -23,10 +23,14 @@ import (
 	"html"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/labstack/gommon/log"
+	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/ast"
+	mdtext "github.com/yuin/goldmark/text"
 )
 
 // maxQuotes is how many comments of each kind a message can quote: the other tags are dropped
@@ -46,22 +50,72 @@ var (
 //	[/commentquote]
 //
 // Everyone who reads the message reads the quoted comment: only the ones user can read are
-// quoted, the tag of any other is removed.
+// quoted, the tag of any other is removed. A tag in code (a span or a block) is text.
 func (user *User) expandQuotes(message string) string {
-	if !quoteTag.MatchString(message) {
+	return replaceQuotes(message, user.quoteComment)
+}
+
+// replaceQuotes replaces the tags of message that are not in code with what quote returns.
+func replaceQuotes(message string, quote func(hcid int64, project bool) string) string {
+	tags := quoteTag.FindAllStringSubmatchIndex(message, -1)
+	if tags == nil {
 		return message
 	}
+	code := codeRanges(message)
+	inCode := func(at int) bool {
+		return slices.ContainsFunc(code, func(r mdtext.Segment) bool { return r.Start <= at && at < r.Stop })
+	}
+
+	var ret strings.Builder
 	quoted := map[bool]int{}
-	message = quoteTag.ReplaceAllStringFunc(message, func(tag string) string {
-		m := quoteTag.FindStringSubmatch(tag)
-		project := strings.EqualFold(m[2], "p")
-		hcid, err := strconv.ParseInt(m[1], 10, 64)
-		if quoted[project]++; err != nil || quoted[project] > maxQuotes {
-			return ""
+	last := 0
+	for _, m := range tags {
+		if inCode(m[0]) {
+			continue
 		}
-		return user.quoteComment(hcid, project)
+		ret.WriteString(message[last:m[0]])
+		last = m[1]
+		project := strings.EqualFold(message[m[4]:m[5]], "p")
+		hcid, err := strconv.ParseInt(message[m[2]:m[3]], 10, 64)
+		if quoted[project]++; err == nil && quoted[project] <= maxQuotes {
+			ret.WriteString(quote(hcid, project))
+		}
+	}
+	if last == 0 {
+		// only tags in code: the message as written
+		return message
+	}
+	ret.WriteString(message[last:])
+	return strings.TrimSpace(blankLines.ReplaceAllString(ret.String(), "\n\n"))
+}
+
+// codeRanges returns where the code of a message is: its spans and its blocks, fenced (with
+// their info line) or indented.
+func codeRanges(message string) (ranges []mdtext.Segment) {
+	document := goldmark.DefaultParser().Parse(mdtext.NewReader([]byte(message)))
+	_ = ast.Walk(document, func(node ast.Node, entering bool) (ast.WalkStatus, error) {
+		if !entering {
+			return ast.WalkContinue, nil
+		}
+		switch node := node.(type) {
+		case *ast.CodeSpan:
+			for child := node.FirstChild(); child != nil; child = child.NextSibling() {
+				if t, ok := child.(*ast.Text); ok {
+					ranges = append(ranges, t.Segment)
+				}
+			}
+			return ast.WalkSkipChildren, nil
+		case *ast.FencedCodeBlock:
+			if node.Info != nil {
+				ranges = append(ranges, node.Info.Segment)
+			}
+			ranges = append(ranges, node.Lines().Sliced(0, node.Lines().Len())...)
+		case *ast.CodeBlock:
+			ranges = append(ranges, node.Lines().Sliced(0, node.Lines().Len())...)
+		}
+		return ast.WalkContinue, nil
 	})
-	return strings.TrimSpace(blankLines.ReplaceAllString(message, "\n\n"))
+	return ranges
 }
 
 // quoteComment returns the quote of the comment hcid, "" if it does not exist or user can't read it.

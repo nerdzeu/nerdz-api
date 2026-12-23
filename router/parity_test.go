@@ -590,3 +590,121 @@ func TestSearchPosts(t *testing.T) {
 
 	check(t, GETRequest("/v1/search/posts?q=platypus&order=best", admin), http.StatusBadRequest, nil)
 }
+
+// the files of the media host in a user's posts and comments: the ones the reader can read
+func TestUserMedia(t *testing.T) {
+	admin := setUP().AccessToken
+	defer cleanUP()
+	mitchell := tokenFor(t, 3)
+
+	saved := nerdz.Configuration.MediaURL
+	nerdz.Configuration.MediaURL = "https://i.nerdz.test/"
+	t.Cleanup(func() { nerdz.Configuration.MediaURL = saved })
+
+	db := nerdz.Db().DB()
+	// the table of nerdzeu/nerdz-media (db/migrations/001_media.sql there)
+	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS media (
+		id varchar(16) PRIMARY KEY, owner bigint NOT NULL, kind varchar(8) NOT NULL,
+		status varchar(16) NOT NULL DEFAULT 'processing', error text NOT NULL DEFAULT '',
+		upload_size bigint NOT NULL DEFAULT 0, size bigint NOT NULL DEFAULT 0,
+		width integer NOT NULL DEFAULT 0, height integer NOT NULL DEFAULT 0,
+		duration double precision NOT NULL DEFAULT 0,
+		created_at timestamp NOT NULL DEFAULT timezone('utc', now()))`); err != nil {
+		t.Fatal(err)
+	}
+	var me uint64
+	if err := db.QueryRow(`SELECT counter FROM users WHERE username = 'admin'`).Scan(&me); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range []struct {
+		id, kind, status string
+		owner            uint64
+		age              int
+	}{
+		{"imgPost", "image", "ready", me, 4},      // in a post
+		{"vidComm", "video", "ready", me, 3},      // in a comment
+		{"unused1", "image", "ready", me, 2},      // nowhere
+		{"process", "video", "processing", me, 1}, // in a post, not ready
+		{"notMine", "image", "ready", 3, 0},       // in a post of admin, of mitchell
+	} {
+		if _, err := db.Exec(`INSERT INTO media (id, owner, kind, status, width, height, duration, created_at)
+			VALUES ($1, $2, $3, $4, 10, 20, 1.5, timezone('utc', now()) - $5 * INTERVAL '1 minute')`,
+			m.id, m.owner, m.kind, m.status, m.age); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Cleanup(func() {
+		_, _ = db.Exec(`DELETE FROM media WHERE id IN ('imgPost', 'vidComm', 'unused1', 'process', 'notMine')`)
+	})
+
+	var post postData
+	check(t, POSTRequest("/v1/me/posts", admin, `{"message": "look ![](https://i.nerdz.test/imgPost.webp) and https://i.nerdz.test/process.webm and ![](https://i.nerdz.test/notMine.webp)", "lang": "en"}`), http.StatusOK, &post)
+	check(t, POSTRequest(fmt.Sprintf("/v1/users/admin/posts/%d/comments", post.Pid), admin,
+		`{"message": "https://i.nerdz.test/vidComm.webm"}`), http.StatusOK, nil)
+
+	type file struct {
+		ID        string `json:"id"`
+		Type      string `json:"type"`
+		URL       string `json:"url"`
+		Thumbnail string `json:"thumbnail"`
+		Poster    string `json:"poster"`
+		Post      struct {
+			Project bool   `json:"project"`
+			Board   string `json:"board"`
+			Pid     uint64 `json:"pid"`
+		} `json:"post"`
+	}
+	ids := func(files []file) string {
+		var s []string
+		for _, f := range files {
+			s = append(s, f.ID)
+		}
+		return strings.Join(s, ",")
+	}
+
+	var files []file
+	for _, endpoint := range []string{"/v1/me/media", fmt.Sprintf("/v1/users/%d/media", me)} {
+		check(t, GETRequest(endpoint, admin), http.StatusOK, &files)
+		if ids(files) != "vidComm,imgPost" {
+			t.Fatalf("%s: %s, want vidComm,imgPost", endpoint, ids(files))
+		}
+	}
+	if f := files[0]; f.Type != "video" || f.URL != "https://i.nerdz.test/vidComm.webm" || f.Poster != "https://i.nerdz.test/vidComm.poster.webp" ||
+		f.Thumbnail != "https://i.nerdz.test/vidComm.thumb.webp" || f.Post.Board != "admin" || f.Post.Pid != post.Pid || f.Post.Project {
+		t.Fatalf("the video: %+v", f)
+	}
+	if f := files[1]; f.Type != "image" || f.URL != "https://i.nerdz.test/imgPost.webp" || f.Poster != "" {
+		t.Fatalf("the image: %+v", f)
+	}
+
+	// another reader sees the same; pages
+	check(t, GETRequest(fmt.Sprintf("/v1/users/%d/media?n=1", me), mitchell), http.StatusOK, &files)
+	if ids(files) != "vidComm" {
+		t.Fatalf("n=1: %s", ids(files))
+	}
+	check(t, GETRequest(fmt.Sprintf("/v1/users/%d/media?older=vidComm", me), mitchell), http.StatusOK, &files)
+	if ids(files) != "imgPost" {
+		t.Fatalf("older=vidComm: %s", ids(files))
+	}
+	check(t, GETRequest(fmt.Sprintf("/v1/users/%d/media?older=x'--", me), mitchell), http.StatusOK, &files)
+	if len(files) != 0 {
+		t.Fatalf("a bad cursor: %s", ids(files))
+	}
+
+	// a reader who blacklisted the board does not see what is on it
+	if _, err := db.Exec(`INSERT INTO blacklist ("from", "to", motivation) VALUES (3, $1, 'test')`, me); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = db.Exec(`DELETE FROM blacklist WHERE "from" = 3 AND "to" = $1`, me) })
+	check(t, GETRequest(fmt.Sprintf("/v1/users/%d/media", me), mitchell), http.StatusOK, &files)
+	if len(files) != 0 {
+		t.Fatalf("blacklisted: %s", ids(files))
+	}
+
+	// without the media host's address: nothing
+	nerdz.Configuration.MediaURL = ""
+	check(t, GETRequest("/v1/me/media", admin), http.StatusOK, &files)
+	if len(files) != 0 {
+		t.Fatalf("no MediaURL: %s", ids(files))
+	}
+}

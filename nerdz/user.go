@@ -539,21 +539,21 @@ func (user *User) Add(message newMessage) error {
 		if message.To == 0 {
 			message.To = user.ID()
 		}
-		if err := createMessage(message, user.ID(), message.To, message.Text(), message.Language()); err != nil {
+		if err := createMessage(message, user.ID(), message.To, user.expandQuotes(message.Text()), message.Language()); err != nil {
 			return err
 		}
 
 		return Db().Create(message)
 
 	case *ProjectPost:
-		if err := createMessage(message, user.ID(), message.To, message.Text(), message.Language()); err != nil {
+		if err := createMessage(message, user.ID(), message.To, user.expandQuotes(message.Text()), message.Language()); err != nil {
 			return err
 		}
 
 		return Db().Create(message)
 
 	case *UserPostComment:
-		if err := createMessage(message, user.ID(), message.Hpid, message.Text(), message.Language()); err != nil {
+		if err := createMessage(message, user.ID(), message.Hpid, user.expandQuotes(message.Text()), message.Language()); err != nil {
 			return err
 		}
 		hcid, err := appendComment("comments", message.Hpid, user.ID(), message.Message)
@@ -567,7 +567,7 @@ func (user *User) Add(message newMessage) error {
 		return Db().Create(message)
 
 	case *ProjectPostComment:
-		if err := createMessage(message, user.ID(), message.Hpid, message.Text(), message.Language()); err != nil {
+		if err := createMessage(message, user.ID(), message.Hpid, user.expandQuotes(message.Text()), message.Language()); err != nil {
 			return err
 		}
 		hcid, err := appendComment("groups_comments", message.Hpid, user.ID(), message.Message)
@@ -602,6 +602,9 @@ func (user *User) Delete(message existingMessage) error {
 func (user *User) Edit(message editingMessage) error {
 	if user.CanEdit(message) {
 		rollBackText := message.Text() //unencoded
+		if _, isPm := message.(*Pm); !isPm {
+			message.SetText(user.expandQuotes(rollBackText))
+		}
 		if err := updateMessage(message); err != nil {
 			message.SetText(rollBackText)
 			return err

@@ -100,7 +100,7 @@ func (viewer *User) PublicMedia(owner *User, older string, n int) ([]*MediaTO, e
 	if err != nil {
 		return ret, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	for rows.Next() {
 		var m MediaTO

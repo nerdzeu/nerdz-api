@@ -111,6 +111,7 @@ func Init(enableLog bool) *echo.Echo {
 	usersG.GET("/:id/blacklisting", user.Blacklisting())
 	usersG.GET("/:id/following/users", user.UserFollowing())
 	usersG.GET("/:id/following/projects", user.ProjectFollowing())
+	usersG.GET("/:id/media", user.Media())
 	// uses setPostlist middleware
 	usersG.GET("/:id/posts", user.Posts(), setPostlist())
 	usersG.POST("/:id/posts", user.NewPost())
@@ -163,6 +164,7 @@ func Init(enableLog bool) *echo.Echo {
 	// Read only
 	meG.GET("", me.Info())
 	meG.GET("/friends", me.Friends())
+	meG.GET("/media", me.Media())
 	meG.GET("/followers", me.Followers())
 	// Read & write
 	meG.GET("/following/users", me.UserFollowing())

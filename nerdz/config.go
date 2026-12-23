@@ -69,6 +69,9 @@ type Config struct {
 	SESFromAddress     string
 	AWSAccessKeyID     string
 	AWSSecretAccessKey string
+	// MediaURL is where the media host (nerdzeu/nerdz-media) serves the files, e.g.
+	// https://i.nerdz.eu: optional -> GET /users/{id}/media is always empty
+	MediaURL string
 }
 
 // Configuration represent the parsed configuration file

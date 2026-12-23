@@ -1663,3 +1663,25 @@ func DeleteBlacklisted() echo.HandlerFunc {
 		})
 	}
 }
+
+// Media handles the request and returns the images and videos of the user that the readers see
+func Media() echo.HandlerFunc {
+
+	// swagger:route GET /me/media me media GetMeMedia
+	//
+	// The files of the media host in the posts and comments of the user, as GET /users/{id}/media
+	// returns them: what the others see of them (all of them: GET /v1/media of the media host)
+	//
+	//	Produces:
+	//	- application/json
+	//
+	//	Security:
+	//		oauth: profile_messages:read
+	//
+	//	Responses:
+	//		default: apiResponse
+
+	return func(c echo.Context) error {
+		return user.Media()(c)
+	}
+}

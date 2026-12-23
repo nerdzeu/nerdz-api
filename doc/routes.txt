@@ -7,6 +7,7 @@
 /users/:id/blacklisting 1
 /users/:id/following/users 1
 /users/:id/following/projects 1
+/users/:id/media 1
 /users/:id/posts 1
 /users/:id/posts/:pid 1 20
 /users/:id/posts/:pid/votes 1 20
@@ -19,6 +20,7 @@
 
 /me/
 /me/friends
+/me/media
 /me/followers
 /me/following/users
 /me/following/projects

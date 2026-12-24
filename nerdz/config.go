@@ -70,7 +70,8 @@ type Config struct {
 	AWSAccessKeyID     string
 	AWSSecretAccessKey string
 	// MediaURL is where the media host (nerdzeu/nerdz-media) serves the files, e.g.
-	// https://i.nerdz.eu: optional -> GET /users/{id}/media is always empty
+	// https://i.nerdz.eu: optional -> GET /users/{id}/media is always empty, and the profile
+	// pictures are the ones of Gravatar
 	MediaURL string
 }
 

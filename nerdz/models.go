@@ -429,6 +429,8 @@ type User struct {
 	Timezone         string
 	Viewonline       bool
 	RegistrationTime time.Time `sql:"default:(now() at time zone 'utc')"`
+	// Avatar is the profile picture on the media host, "" for the one of Gravatar: see User.Image
+	Avatar string
 	// Relation. Manually fill the field when required
 	Profile Profile `sql:"-"`
 }

@@ -120,7 +120,10 @@ func tag(data map[string]string) string {
 	t := data["type"]
 	if data["pid"] != "" {
 		t += ":" + data["profile"] + data["project"] + ":" + data["pid"]
-	} else if data["type"] == "pm" {
+		if data["hcid"] != "" {
+			t += ":" + data["hcid"]
+		}
+	} else if data["type"] == "pm" || data["type"] == nerdz.NotificationPmReaction {
 		t += ":" + data["username"]
 	}
 	return t
@@ -185,6 +188,17 @@ func or(message, fallback string) string {
 	return fallback
 }
 
+// reacted names the message that got a reaction or some votes
+func reacted(data map[string]string) string {
+	switch {
+	case data["type"] == nerdz.NotificationPmReaction:
+		return "message"
+	case data["hcid"] != "":
+		return "comment"
+	}
+	return "post"
+}
+
 // Text returns title and body of the notification described by data
 func Text(data map[string]string) (title, body string) {
 	user := data["username"]
@@ -207,6 +221,12 @@ func Text(data map[string]string) (title, body string) {
 		return data["project"], "You are now the owner of " + data["project"]
 	case nerdz.NotificationUserMention, nerdz.NotificationProjectMention:
 		return user + " mentioned you", or(data["message"], user+" mentioned you")
+	case nerdz.NotificationUserReaction, nerdz.NotificationProjectReaction, nerdz.NotificationPmReaction:
+		title = user + " reacted to your " + reacted(data)
+		return title, or(data["message"], title)
+	case nerdz.NotificationUserVotes, nerdz.NotificationProjectVotes:
+		title = "Your " + reacted(data) + " received " + data["votes"] + " votes"
+		return title, or(data["message"], title)
 	case "pm":
 		return user, or(data["message"], "New message")
 	}

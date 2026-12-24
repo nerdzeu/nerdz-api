@@ -40,7 +40,9 @@ var (
 	kept      = regexp.MustCompile(`(?i)\[/?(?:user|project)\]|\[wat\]|</?(?:small|big|u|b|i|del)>`)
 	blockMark = regexp.MustCompile(`(?m)^ {0,3}(?:#{1,6}[ \t]+|[-+*][ \t]+|\d{1,9}[.)][ \t]+|(?:[-*_][ \t]*){3,}$|\|?(?:[ \t]*:?-+:?[ \t]*\|)+[ \t]*:?-*:?[ \t]*$)`)
 	emphasis  = regexp.MustCompile("(?:\\*{1,3}|_{1,3}|~~|`+)")
-	escaped   = regexp.MustCompile("\\\\([!-/:-@\\[-`{-~])")
+	// an inline reaction, :party_cat:, stays as written
+	reaction = regexp.MustCompile(`:[a-z0-9_]{2,32}:`)
+	escaped  = regexp.MustCompile("\\\\([!-/:-@\\[-`{-~])")
 )
 
 // Preview returns the text of a message, as stored (Markdown, as written), for a
@@ -67,9 +69,9 @@ func Preview(message string) string {
 	text = kept.ReplaceAllString(text, "")
 	text = blockMark.ReplaceAllString(text, "")
 	text = strings.ReplaceAll(text, "|", " ")
-	// the escaped characters stay: hide them from the emphasis
 	// the escaped characters stay: out of the way of the emphasis, as private use characters
 	text = escaped.ReplaceAllStringFunc(text, func(s string) string { return string(rune(0xE000 + int(s[1]))) })
+	text = reaction.ReplaceAllStringFunc(text, func(s string) string { return strings.ReplaceAll(s, "_", string(rune(0xE000+'_'))) })
 	text = emphasis.ReplaceAllString(text, "")
 	text = strings.Map(func(r rune) rune {
 		if r >= 0xE000 && r < 0xE080 {

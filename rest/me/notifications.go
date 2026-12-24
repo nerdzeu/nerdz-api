@@ -67,6 +67,9 @@ func Notifications() echo.HandlerFunc {
 	//
 	// Returns the notifications of the current user, newest first.
 	// Comments on the same post are grouped in a single notification.
+	// A reaction to a message of the user (user_reaction, project_reaction, pm_reaction) is one
+	// notification for each user who reacted; user_votes and project_votes tell that the votes of
+	// a post, or of its comment hcid, became votes, a multiple of 5: who voted is at .../votes.
 	//
 	// Query parameters: n (max 100, default 30), before (unix timestamp), unread (if set, only unread)
 	//
@@ -126,10 +129,10 @@ func ReadNotifications() echo.HandlerFunc {
 	// swagger:route POST /me/notifications/read me notifications PostMeNotificationsRead
 	//
 	// Marks the notifications as read: all of them, the ones of a post when the body is
-	// {"hpid": <hpid>, "type": "user" | "project"} (comments, the post and the mentions are
-	// read together, as they lead to the same page), or one notification that is not about a
+	// {"hpid": <hpid>, "type": "user" | "project"} (comments, the post, the mentions, the
+	// reactions and the votes are read together, as they lead to the same page), or one notification that is not about a
 	// post when the body is {"type": <notification type>, "from": <id>, "to": <id>}: from is
-	// the follower, to the project. The answer is the new count.
+	// the follower, or who reacted to a private message, to the project. The answer is the new count.
 	//
 	//	Consumes:
 	//	- application/json

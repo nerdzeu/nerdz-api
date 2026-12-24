@@ -37,6 +37,14 @@ const (
 	NotificationProjectOwner   = "project_owner"
 	NotificationUserMention    = "user_mention"
 	NotificationProjectMention = "project_mention"
+	// A user reacted to a post or a comment (Hcid) of the user on a profile or in a project, or
+	// to a private message (014_reaction_notifications.sql)
+	NotificationUserReaction    = "user_reaction"
+	NotificationProjectReaction = "project_reaction"
+	NotificationPmReaction      = "pm_reaction"
+	// The votes of a post or a comment (Hcid) of the user became Votes, a multiple of 5
+	NotificationUserVotes    = "user_votes"
+	NotificationProjectVotes = "project_votes"
 )
 
 // NotificationUserTO is the user that generated a notification
@@ -63,18 +71,25 @@ type NotificationBoardTO struct {
 //
 // swagger:model
 type NotificationTO struct {
-	Type      string               `json:"type"`
-	From      *NotificationUserTO  `json:"from"`
-	Board     *NotificationBoardTO `json:"board"`
-	Pid       uint64               `json:"pid,omitempty"`
-	Hpid      uint64               `json:"hpid,omitempty"`
-	Time      time.Time            `json:"time"`
-	Timestamp int64                `json:"timestamp"`
-	Read      bool                 `json:"read"`
-	Count     int                  `json:"count"`
-	Others    []string             `json:"others"`
+	Type  string               `json:"type"`
+	From  *NotificationUserTO  `json:"from"`
+	Board *NotificationBoardTO `json:"board"`
+	Pid   uint64               `json:"pid,omitempty"`
+	Hpid  uint64               `json:"hpid,omitempty"`
+	// Hcid is the comment, of the post Hpid, that got the reaction or the votes: without it, the
+	// post did. Pmid is the private message that got the reaction.
+	Hcid uint64 `json:"hcid,omitempty"`
+	Pmid uint64 `json:"pmid,omitempty"`
+	// Votes is how many votes the message had, up and down together: From is null
+	Votes     int       `json:"votes,omitempty"`
+	Time      time.Time `json:"time"`
+	Timestamp int64     `json:"timestamp"`
+	Read      bool      `json:"read"`
+	Count     int       `json:"count"`
+	Others    []string  `json:"others"`
 	// Preview is the text the notification is about, as plain text: the post, the newest
-	// comment by someone else (PreviewFrom names its author) or the message with the mention.
+	// comment by someone else (PreviewFrom names its author), the message with the mention, or
+	// the user's message that got the reaction or the votes.
 	// Empty for the notifications that are not about a post.
 	Preview     string `json:"preview"`
 	PreviewFrom string `json:"previewFrom,omitempty"`
@@ -90,9 +105,10 @@ type NotificationCountTO struct {
 
 // notificationsQuery selects the notifications of $1, newest first: the unread ones from the
 // notification tables, the read ones from notification_history.
-// Columns: type, from id, from username, board type, board id, board name, pid, hpid, time, unread
+// Columns: type, from id, from username, board type, board id, board name, pid, hpid, hcid, pmid,
+// votes, time, unread
 const notificationsQuery = `
-WITH n AS (
+WITH old AS (
     SELECT 'user_comment' AS type, n."from" AS from_id, p."to" AS board_id, p.pid, n.hpid, n."time", n.to_notify
     FROM comments_notify n JOIN posts p ON p.hpid = n.hpid WHERE n."to" = $1 AND n.to_notify
     UNION ALL
@@ -122,19 +138,30 @@ WITH n AS (
     UNION ALL
     SELECT 'project_mention', m."from", p."to", p.pid, m.g_hpid, m."time", m.to_notify
     FROM mentions m JOIN groups_posts p ON p.hpid = m.g_hpid WHERE m."to" = $1 AND m.to_notify
+), n AS (
+    SELECT type, from_id, board_id, pid, hpid, NULL::bigint AS hcid, NULL::bigint AS pmid, NULL::integer AS votes, "time", to_notify
+    FROM old
     UNION ALL
-    SELECT h.type, h."from", h.board, COALESCE(p.pid, gp.pid), h.hpid, h."time", FALSE
+    SELECT v.type, v."from", v.board, v.pid, v.hpid, v.hcid, v.pmid, v.votes, v."time", v.to_notify
+    FROM message_notifications v WHERE v."to" = $1 AND v.to_notify
+    UNION ALL
+    SELECT h.type, h."from", h.board, COALESCE(p.pid, gp.pid), h.hpid, h.hcid, h.pmid, h.votes, h."time", FALSE
     FROM notification_history h
-    LEFT JOIN posts p ON h.type IN ('user_comment', 'user_post', 'user_mention') AND p.hpid = h.hpid
-    LEFT JOIN groups_posts gp ON h.type IN ('project_comment', 'project_post', 'project_mention') AND gp.hpid = h.hpid
-    -- the post may have been deleted
+    LEFT JOIN posts p ON h.type LIKE 'user\_%' AND p.hpid = h.hpid
+    LEFT JOIN groups_posts gp ON h.type LIKE 'project\_%' AND gp.hpid = h.hpid
+    -- the post, the comment or the private message may have been deleted
     WHERE h."to" = $1 AND $4 = FALSE AND (h.hpid IS NULL OR COALESCE(p.pid, gp.pid) IS NOT NULL)
+        AND (h.hcid IS NULL OR CASE WHEN h.type LIKE 'project\_%'
+            THEN EXISTS (SELECT 1 FROM groups_comments WHERE hcid = h.hcid)
+            ELSE EXISTS (SELECT 1 FROM comments WHERE hcid = h.hcid) END)
+        AND (h.pmid IS NULL OR EXISTS (SELECT 1 FROM pms WHERE pmid = h.pmid))
 )
 SELECT n.type, COALESCE(n.from_id, 0), COALESCE(u.username, ''),
     CASE WHEN n.type LIKE 'project%' THEN 'project' ELSE 'user' END,
     n.board_id,
     COALESCE(CASE WHEN n.type LIKE 'project%' THEN g.name ELSE bu.username END, ''),
-    COALESCE(n.pid, 0), COALESCE(n.hpid, 0), n."time", n.to_notify
+    COALESCE(n.pid, 0), COALESCE(n.hpid, 0), COALESCE(n.hcid, 0), COALESCE(n.pmid, 0), COALESCE(n.votes, 0),
+    n."time", n.to_notify
 FROM n
 LEFT JOIN users u ON u.counter = n.from_id
 LEFT JOIN groups g ON n.type LIKE 'project%' AND g.counter = n.board_id
@@ -164,10 +191,11 @@ func (user *User) Notifications(n int, before *time.Time, unreadOnly bool) ([]*N
 	grouped := make(map[string]*NotificationTO)
 	for rows.Next() {
 		var t, fromName, boardType, boardName string
-		var fromID, boardID, pid, hpid uint64
+		var fromID, boardID, pid, hpid, hcid, pmid uint64
+		var votes int
 		var when time.Time
 		var unread bool
-		if err = rows.Scan(&t, &fromID, &fromName, &boardType, &boardID, &boardName, &pid, &hpid, &when, &unread); err != nil {
+		if err = rows.Scan(&t, &fromID, &fromName, &boardType, &boardID, &boardName, &pid, &hpid, &hcid, &pmid, &votes, &when, &unread); err != nil {
 			return nil, err
 		}
 		if unreadOnly && !unread {
@@ -194,7 +222,9 @@ func (user *User) Notifications(n int, before *time.Time, unreadOnly bool) ([]*N
 		if len(ret) >= n {
 			continue
 		}
-		ret = append(ret, newNotification(t, fromID, fromName, boardType, boardID, boardName, pid, hpid, when, unread))
+		notification := newNotification(t, fromID, fromName, boardType, boardID, boardName, pid, hpid, when, unread)
+		notification.Hcid, notification.Pmid, notification.Votes = hcid, pmid, votes
+		ret = append(ret, notification)
 	}
 	if err = rows.Err(); err != nil {
 		return nil, err
@@ -209,7 +239,7 @@ func (user *User) Notifications(n int, before *time.Time, unreadOnly bool) ([]*N
 
 // setPreview sets the preview of a notification about a post, like the website does
 func (user *User) setPreview(n *NotificationTO) error {
-	if n.Hpid == 0 {
+	if n.Hpid == 0 && n.Pmid == 0 {
 		return nil
 	}
 	posts, comments := "posts", "comments"
@@ -235,6 +265,16 @@ func (user *User) setPreview(n *NotificationTO) error {
             ORDER BY hcid DESC LIMIT 1`, n.Hpid, n.From.ID, "[user]"+user.Username+"[/user]").Scan(&message)
 		if err == sql.ErrNoRows {
 			err = Db().DB().QueryRow(`SELECT message FROM `+posts+` WHERE hpid = $1 AND "from" = $2`, n.Hpid, n.From.ID).Scan(&message)
+		}
+	case NotificationUserReaction, NotificationProjectReaction, NotificationPmReaction, NotificationUserVotes, NotificationProjectVotes:
+		// the message of the user
+		switch {
+		case n.Pmid != 0:
+			err = Db().DB().QueryRow(`SELECT message FROM pms WHERE pmid = $1`, n.Pmid).Scan(&message)
+		case n.Hcid != 0:
+			err = Db().DB().QueryRow(`SELECT message FROM `+comments+` WHERE hcid = $1`, n.Hcid).Scan(&message)
+		default:
+			err = Db().DB().QueryRow(`SELECT message FROM `+posts+` WHERE hpid = $1`, n.Hpid).Scan(&message)
 		}
 	default:
 		return nil
@@ -284,7 +324,8 @@ func (user *User) NotificationCount() (*NotificationCountTO, error) {
         (SELECT COUNT(*) FROM groups_followers WHERE to_notify AND "to" IN (SELECT "to" FROM groups_owners WHERE "from" = $1)) +
         (SELECT COUNT(*) FROM groups_members WHERE "from" = $1 AND to_notify) +
         (SELECT COUNT(*) FROM groups_owners WHERE "from" = $1 AND to_notify) +
-        (SELECT COUNT(*) FROM mentions WHERE "to" = $1 AND to_notify),
+        (SELECT COUNT(*) FROM mentions WHERE "to" = $1 AND to_notify) +
+        (SELECT COUNT(*) FROM message_notify WHERE "to" = $1 AND to_notify),
         (SELECT COUNT(DISTINCT "from") FROM pms WHERE "to" = $1 AND to_read)`, user.ID()).Scan(&ret.Notifications, &ret.Pms)
 	return &ret, err
 }
@@ -301,7 +342,7 @@ func (user *User) MarkNotificationsRead() error {
 }
 
 // MarkPostNotificationsRead marks as read the notifications about a post: comments, new post on
-// the board, mentions
+// the board, mentions, reactions to the user's messages there and their votes
 func (user *User) MarkPostNotificationsRead(hpid uint64, project bool) error {
 	_, err := Db().DB().Exec(`SELECT notifications_read_post($1, $2, $3)`, user.ID(), hpid, project)
 	return err
@@ -309,7 +350,7 @@ func (user *User) MarkPostNotificationsRead(hpid uint64, project bool) error {
 
 // MarkNotificationRead marks as read one notification that is not about a post, as the website
 // does: a follower (from), a follower of a project the user owns (from, to), the membership
-// or the ownership of a project (to). It returns false for an unknown type.
+// or the ownership of a project (to), the reactions to private messages (from). It returns false for an unknown type.
 func (user *User) MarkNotificationRead(t string, from, to uint64) (bool, error) {
 	var known bool
 	err := Db().DB().QueryRow(`SELECT notifications_read_one($1, $2, $3, $4)`, user.ID(), t, from, to).Scan(&known)

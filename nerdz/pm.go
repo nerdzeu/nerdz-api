@@ -197,11 +197,53 @@ func (pm *Pm) RevisionsNumber() uint8 {
 }
 
 // Votes returns the pm's votes value
-func (pm *Pm) VotesCount() int {
-	return 0
+func (pm *Pm) VotesCount() (sum int) {
+	_ = Db().Model(PmVote{}).Select("COALESCE(sum(vote), 0)").Where(&PmVote{Pmid: pm.Pmid}).Scan(&sum)
+	return
 }
 
-// Voters returns a slice of *Vote representing the votes
-func (pm *Pm) Votes() (votes *[]Vote) {
+// Votes returns a pointer to a slice of Vote
+func (pm *Pm) Votes() *[]Vote {
+	ret := []PmVote{}
+	_ = Db().Model(PmVote{}).Where(&PmVote{Pmid: pm.Pmid}).Scan(&ret)
+	votes := make([]Vote, 0, len(ret))
+	for i := range ret {
+		votes = append(votes, &ret[i])
+	}
+	return &votes
+}
+
+// VoteOf returns the vote of the user on the pm: -1, 0 or 1
+func (pm *Pm) VoteOf(user uint64) (vote int8) {
+	_ = Db().Model(PmVote{}).Select("COALESCE(sum(vote), 0)").Where(&PmVote{Pmid: pm.Pmid, From: user}).Scan(&vote)
 	return
+}
+
+// PmVote: implementing Vote interface
+
+// Value returns the vote's value
+func (vote *PmVote) Value() int8 {
+	return vote.Vote
+}
+
+// Sender returns the User that casted the vote
+func (vote *PmVote) Sender() *User {
+	user, _ := NewUser(vote.NumericSender())
+	return user
+}
+
+// NumericSender returns the ID of the Sender
+func (vote *PmVote) NumericSender() uint64 {
+	return vote.From
+}
+
+// Reference returns the reference of the vote: the private message
+func (vote *PmVote) Reference() Reference {
+	pm, _ := NewPm(vote.Pmid)
+	return pm
+}
+
+// NumericReference returns the numeric ID of the reference
+func (vote *PmVote) NumericReference() uint64 {
+	return vote.Pmid
 }

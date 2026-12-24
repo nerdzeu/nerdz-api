@@ -596,6 +596,7 @@ func (p *UserPost) GetTO(users ...*User) *PostTO {
 	postTO.CanEdit = user.CanEdit(p)
 	postTO.CanLurk = user.CanLurk(p)
 	postTO.CommentsCount, postTO.Vote, postTO.Locked = postExtra(p.Hpid, false, user.ID())
+	postTO.Reactions = reactionCounts("reactions", "hpid", p.Hpid, user.ID())
 	return postTO
 }
 
@@ -742,6 +743,7 @@ func (c *UserPostComment) GetTO(users ...*User) *UserPostCommentTO {
 		CanDelete:      user.CanDelete(c),
 		Rate:           rate,
 		Vote:           vote,
+		Reactions:      reactionCounts("comment_reactions", "hcid", c.Hcid, user.ID()),
 		RevisionsCount: c.RevisionsNumber(),
 	}
 }
@@ -844,12 +846,50 @@ func (p *Pm) GetTO(users ...*User) *PmTO {
 		Timestamp: p.Time.Unix(),
 		CanDelete: user.CanDelete(p),
 		CanEdit:   user.CanEdit(p),
+		Rate:      p.VotesCount(),
+		Vote:      p.VoteOf(user.ID()),
+		Reactions: reactionCounts("pm_reactions", "pmid", p.Pmid, user.ID()),
 	}
 }
 
 // TableName returns the table name associated with the structure
 func (Pm) TableName() string {
 	return "pms"
+}
+
+// PmVote is the model for the relation pm_thumbs
+type PmVote struct {
+	Pmid    uint64
+	From    uint64
+	To      uint64
+	Vote    int8
+	Time    time.Time `sql:"default:(now() at time zone 'utc')"`
+	Counter uint64    `igor:"primary_key"`
+}
+
+// GetTO returns its Transfer Object
+func (t *PmVote) GetTO(users ...*User) *PmVoteTO {
+	var fromInfo, toInfo *InfoTO
+	if from, e := NewUser(t.From); e == nil {
+		fromInfo = from.Info().GetTO()
+	}
+	if to, e := NewUser(t.To); e == nil {
+		toInfo = to.Info().GetTO()
+	}
+	return &PmVoteTO{
+		Pmid:      t.Pmid,
+		FromInfo:  fromInfo,
+		ToInfo:    toInfo,
+		Vote:      t.Vote,
+		Time:      t.Time,
+		Timestamp: t.Time.Unix(),
+		Counter:   t.Counter,
+	}
+}
+
+// TableName returns the table name associated with the structure
+func (PmVote) TableName() string {
+	return "pm_thumbs"
 }
 
 // Project is the model for the relation groups
@@ -995,6 +1035,7 @@ func (p *ProjectPost) GetTO(users ...*User) *PostTO {
 	postTO.CanEdit = user.CanEdit(p)
 	postTO.CanLurk = user.CanLurk(p)
 	postTO.CommentsCount, postTO.Vote, postTO.Locked = postExtra(p.Hpid, true, user.ID())
+	postTO.Reactions = reactionCounts("groups_reactions", "hpid", p.Hpid, user.ID())
 	return postTO
 }
 
@@ -1137,6 +1178,7 @@ func (c *ProjectPostComment) GetTO(users ...*User) *ProjectPostCommentTO {
 		CanEdit:        user.CanEdit(c),
 		Rate:           rate,
 		Vote:           vote,
+		Reactions:      reactionCounts("groups_comment_reactions", "hcid", c.Hcid, user.ID()),
 		RevisionsCount: c.RevisionsNumber(),
 	}
 }

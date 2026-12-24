@@ -442,7 +442,19 @@ func (user *User) Vote(message existingMessage, vote int8) (Vote, error) {
 		return &dbVote, err
 
 	case *Pm:
-		return nil, fmt.Errorf("TODO(galeone): No preference for private message")
+		dbVote := PmVote{Pmid: message.Pmid, From: user.ID()}
+		if vote == 0 {
+			err = Db().Delete(&dbVote)
+		} else {
+			if Db().Where(&dbVote).Scan(&dbVote) == sql.ErrNoRows {
+				dbVote.Vote = vote
+				err = Db().Create(&dbVote)
+			} else {
+				dbVote.Vote = vote
+				err = Db().Updates(&dbVote)
+			}
+		}
+		return &dbVote, err
 	}
 
 	return nil, fmt.Errorf("invalid parameter type: %s", reflect.TypeOf(message))

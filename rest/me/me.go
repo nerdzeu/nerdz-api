@@ -1685,3 +1685,66 @@ func Media() echo.HandlerFunc {
 		return user.Media()(c)
 	}
 }
+
+// PmVotes handles the request and returns the votes of the private message
+func PmVotes() echo.HandlerFunc {
+
+	// swagger:route GET /me/pms/{other}/{pmid}/votes me pm votes GetMePmVotes
+	//
+	// List the votes of the private message
+	//
+	//	Produces:
+	//	- application/json
+	//
+	//	Security:
+	//		oauth: pms:read
+	//
+	//	Responses:
+	//		default: apiResponse
+
+	return func(c echo.Context) error {
+		if !rest.IsGranted("pms:read", c) {
+			return rest.InvalidScopeResponse("pms:read", c)
+		}
+		votes := []*nerdz.PmVoteTO{}
+		for _, v := range *c.Get("pm").(*nerdz.Pm).Votes() {
+			votes = append(votes, v.(*nerdz.PmVote).GetTO())
+		}
+		return rest.SelectFields(votes, c)
+	}
+}
+
+// NewPmVote handles the request and votes the private message
+func NewPmVote() echo.HandlerFunc {
+
+	// swagger:route POST /me/pms/{other}/{pmid}/votes me pm vote NewMePmVote
+	//
+	// Votes the private message: 1, -1, or 0 to take the vote back
+	//
+	// Consumes:
+	// - application/json
+	//
+	//	Produces:
+	//	- application/json
+	//
+	//	Security:
+	//		oauth: pms:write
+	//
+	//	Responses:
+	//		default: apiResponse
+
+	return func(c echo.Context) error {
+		if !rest.IsGranted("pms:write", c) {
+			return rest.InvalidScopeResponse("pms:write", c)
+		}
+		body := rest.NewVote{}
+		if err := c.Bind(&body); err != nil {
+			return rest.Fail(c, http.StatusBadRequest, err.Error())
+		}
+		vote, err := c.Get("me").(*nerdz.User).Vote(c.Get("pm").(*nerdz.Pm), body.Vote)
+		if err != nil {
+			return rest.Fail(c, http.StatusBadRequest, err.Error())
+		}
+		return rest.SelectFields(vote.(*nerdz.PmVote).GetTO(), c)
+	}
+}

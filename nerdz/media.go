@@ -53,7 +53,8 @@ var mediaID = regexp.MustCompile(`^[0-9A-Za-z]{7}$`)
 // (ready, of owner) that appear in the posts and comments owner wrote, among those viewer can
 // read; the rules of the website (nerdz.eu Media::publicList): the boards viewer blacklisted
 // are out, a project's posts need the project visible or viewer among its members or owners.
-// What was only sent in a private message, or never used, is not there. Newest first, n of
+// What was only sent in a private message, or never used, is not there, nor are the profile
+// pictures (User.Image). Newest first, n of
 // them after the file older (an id, "" for the newest). Empty without Configuration.MediaURL.
 func (viewer *User) PublicMedia(owner *User, older string, n int) ([]*MediaTO, error) {
 	base := strings.TrimRight(Configuration.MediaURL, "/")
@@ -91,7 +92,7 @@ func (viewer *User) PublicMedia(owner *User, older string, n int) ([]*MediaTO, e
 		) x ORDER BY t DESC LIMIT 1) u
 		LEFT JOIN users uu ON NOT u.grp AND uu.counter = u."to"
 		LEFT JOIN groups gg ON u.grp AND gg.counter = u."to"
-		WHERE m.owner = $1 AND m.status = 'ready'
+		WHERE m.owner = $1 AND m.status = 'ready' AND m.kind <> 'avatar'
 			AND ($4 = '' OR (m.created_at, m.id) < (SELECT created_at, id FROM media WHERE id = $4))
 		ORDER BY m.created_at DESC, m.id DESC LIMIT $5`
 

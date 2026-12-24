@@ -626,6 +626,7 @@ func TestUserMedia(t *testing.T) {
 		{"unused1", "image", "ready", me, 2},      // nowhere
 		{"process", "video", "processing", me, 1}, // in a post, not ready
 		{"notMine", "image", "ready", 3, 0},       // in a post of admin, of mitchell
+		{"profPic", "avatar", "ready", me, 0},     // in a post, a profile picture
 	} {
 		if _, err := db.Exec(`INSERT INTO media (id, owner, kind, status, width, height, duration, created_at)
 			VALUES ($1, $2, $3, $4, 10, 20, 1.5, timezone('utc', now()) - $5 * INTERVAL '1 minute')`,
@@ -634,11 +635,11 @@ func TestUserMedia(t *testing.T) {
 		}
 	}
 	t.Cleanup(func() {
-		_, _ = db.Exec(`DELETE FROM media WHERE id IN ('imgPost', 'vidComm', 'unused1', 'process', 'notMine')`)
+		_, _ = db.Exec(`DELETE FROM media WHERE id IN ('imgPost', 'vidComm', 'unused1', 'process', 'notMine', 'profPic')`)
 	})
 
 	var post postData
-	check(t, POSTRequest("/v1/me/posts", admin, `{"message": "look ![](https://i.nerdz.test/imgPost.webp) and https://i.nerdz.test/process.webm and ![](https://i.nerdz.test/notMine.webp)", "lang": "en"}`), http.StatusOK, &post)
+	check(t, POSTRequest("/v1/me/posts", admin, `{"message": "look ![](https://i.nerdz.test/imgPost.webp) and https://i.nerdz.test/process.webm and ![](https://i.nerdz.test/notMine.webp) and ![](https://i.nerdz.test/profPic.256.webp)", "lang": "en"}`), http.StatusOK, &post)
 	check(t, POSTRequest(fmt.Sprintf("/v1/users/admin/posts/%d/comments", post.Pid), admin,
 		`{"message": "https://i.nerdz.test/vidComm.webm"}`), http.StatusOK, nil)
 
@@ -706,5 +707,43 @@ func TestUserMedia(t *testing.T) {
 	check(t, GETRequest("/v1/me/media", admin), http.StatusOK, &files)
 	if len(files) != 0 {
 		t.Fatalf("no MediaURL: %s", ids(files))
+	}
+}
+
+// the profile picture: the one of Gravatar, the one on the media host, the default one there
+func TestUserImage(t *testing.T) {
+	admin := setUP().AccessToken
+	defer cleanUP()
+
+	saved := nerdz.Configuration.MediaURL
+	db := nerdz.Db().DB()
+	t.Cleanup(func() {
+		nerdz.Configuration.MediaURL = saved
+		_, _ = db.Exec(`UPDATE users SET avatar = '' WHERE username = 'admin'`)
+	})
+
+	for _, c := range []struct{ mediaURL, avatar, want string }{
+		{"https://i.nerdz.test/", "", "https://www.gravatar.com/avatar/"},
+		{"https://i.nerdz.test/", "aB3xK9q", "https://i.nerdz.test/aB3xK9q.256.webp"},
+		{"https://i.nerdz.test", "avatar", "https://i.nerdz.test/avatar.256.webp"},
+		{"https://i.nerdz.test", "../x", "https://www.gravatar.com/avatar/"},
+		{"", "aB3xK9q", "https://www.gravatar.com/avatar/"},
+	} {
+		nerdz.Configuration.MediaURL = c.mediaURL
+		if _, err := db.Exec(`UPDATE users SET avatar = $1 WHERE username = 'admin'`, c.avatar); err != nil {
+			t.Fatal(err)
+		}
+		var me struct {
+			Info struct {
+				Image string `json:"image"`
+			} `json:"info"`
+			Personal struct {
+				Gravatar string `json:"gravatar"`
+			} `json:"personal"`
+		}
+		check(t, GETRequest("/v1/me", admin), http.StatusOK, &me)
+		if !strings.HasPrefix(me.Info.Image, c.want) || me.Personal.Gravatar != me.Info.Image {
+			t.Errorf("avatar %q with MediaURL %q: %+v, want %s", c.avatar, c.mediaURL, me, c.want)
+		}
 	}
 }

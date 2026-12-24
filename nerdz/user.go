@@ -25,6 +25,7 @@ import (
 	"net/mail"
 	"net/url"
 	"reflect"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -165,10 +166,28 @@ func (user *User) PersonalInfo() *PersonalInfo {
 		Name:      user.Name,
 		Surname:   user.Surname,
 		Birthday:  user.BirthDate,
-		Gravatar:  utils.Gravatar(user.Email),
+		Gravatar:  user.Image(),
 		Interests: user.Interests(),
 		Quotes:    strings.Split(user.Profile.Quotes, "\n"),
 		Biography: user.Profile.Biography}
+}
+
+// avatarName is what users.avatar can be: the id of a file of the media host, or "avatar", the
+// name of its default picture
+var avatarName = regexp.MustCompile(`^([0-9A-Za-z]{7}|avatar)$`)
+
+// Image returns the profile picture of the user: the one on the media host (nerdzeu/nerdz-media),
+// that the user set there, or the default one when they removed it; the one of Gravatar for who
+// never set any, and without Configuration.MediaURL. On the media host the picture is a square
+// WebP at 64, 128 and 256 pixels, <MediaURL>/<name>.<side>.webp: this is the largest, a client
+// can ask for a smaller one by changing the side.
+func (user *User) Image() *url.URL {
+	if base := strings.TrimRight(Configuration.MediaURL, "/"); base != "" && avatarName.MatchString(user.Avatar) {
+		if image, err := url.Parse(base + "/" + user.Avatar + ".256.webp"); err == nil {
+			return image
+		}
+	}
+	return utils.Gravatar(user.Email)
 }
 
 // ContactInfo returns a *ContactInfo struct
@@ -457,7 +476,6 @@ func (user *User) DeleteConversation(other uint64) error {
 // Info returns a *info struct
 func (user *User) Info() *Info {
 	website, _ := url.Parse(user.Profile.Website)
-	gravaURL := utils.Gravatar(user.Email)
 	boardURL, _ := url.Parse(Configuration.NERDZHost)
 	boardURL.Path = user.Username + "."
 
@@ -467,7 +485,7 @@ func (user *User) Info() *Info {
 		Name:        user.Name,
 		Username:    user.Username,
 		Website:     website,
-		Image:       gravaURL,
+		Image:       user.Image(),
 		Closed:      user.Profile.Closed,
 		BoardString: boardURL.String(),
 		Type:        UserBoardID}

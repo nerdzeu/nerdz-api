@@ -64,6 +64,16 @@ type NewVote struct {
 	Vote int8 `json:"vote"`
 }
 
+// NewReaction represent a new reaction of the current user
+//
+// swagger:parameters addReaction
+type NewReaction struct {
+	// the name of a reaction of GET /reactions
+	//
+	// in: body
+	Reaction string `json:"reaction"`
+}
+
 // UserInfo represents the user information
 //
 // swagger:response userInfo

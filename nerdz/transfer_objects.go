@@ -314,6 +314,8 @@ type PostTO struct {
 	CanDelete      bool      `json:"canDelete"`
 	// Vote is the vote of the current user: -1, 0 or 1
 	Vote int8 `json:"vote"`
+	// Reactions are the reactions to the post, the ones used first before
+	Reactions []*ReactionCountTO `json:"reactions"`
 	// Locked is true when the current user does not receive notifications for this post
 	Locked bool `json:"locked"`
 	// MatchedComments are, in the results of a search (/search/posts), the comments of the
@@ -401,6 +403,8 @@ type UserPostCommentTO struct {
 	Rate int `json:"rate"`
 	// Vote is the vote of the current user: -1, 0 or 1
 	Vote int8 `json:"vote"`
+	// Reactions are the reactions to the comment, the ones used first before
+	Reactions []*ReactionCountTO `json:"reactions"`
 	// RevisionsCount is the number of the earlier versions: the comment was edited
 	RevisionsCount uint8 `json:"revisions"`
 }
@@ -478,6 +482,24 @@ type PmTO struct {
 	Timestamp int64     `json:"timestamp"`
 	CanEdit   bool      `json:"canEdit"`
 	CanDelete bool      `json:"canDelete"`
+	Rate      int       `json:"rate"`
+	// Vote is the vote of the current user: -1, 0 or 1
+	Vote int8 `json:"vote"`
+	// Reactions are the reactions to the message
+	Reactions []*ReactionCountTO `json:"reactions"`
+}
+
+// PmVoteTO represents the TO of PmVote
+//
+// swagger:model
+type PmVoteTO struct {
+	Pmid      uint64    `json:"pmid"`
+	FromInfo  *InfoTO   `json:"from"`
+	ToInfo    *InfoTO   `json:"to"`
+	Vote      int8      `json:"vote"`
+	Time      time.Time `json:"time"`
+	Timestamp int64     `json:"timestamp"`
+	Counter   uint64    `json:"counter"`
 }
 
 // Original returns the original object of the TO
@@ -617,6 +639,8 @@ type ProjectPostCommentTO struct {
 	Rate int `json:"rate"`
 	// Vote is the vote of the current user: -1, 0 or 1
 	Vote int8 `json:"vote"`
+	// Reactions are the reactions to the comment, the ones used first before
+	Reactions []*ReactionCountTO `json:"reactions"`
 	// RevisionsCount is the number of the earlier versions: the comment was edited
 	RevisionsCount uint8 `json:"revisions"`
 }

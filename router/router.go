@@ -123,6 +123,10 @@ func Init(enableLog bool) *echo.Echo {
 	usersG.GET("/:id/posts/:pid/votes", user.PostVotes(), user.SetPost())
 	// Vote can be used to add/edit/delete the vote, just changing the vote value
 	usersG.POST("/:id/posts/:pid/votes", user.NewPostVote(), user.SetPost())
+	// Reactions
+	usersG.GET("/:id/posts/:pid/reactions", rest.Reactions("profile_messages:read", "post"), user.SetPost())
+	usersG.POST("/:id/posts/:pid/reactions", rest.NewReactionTo("profile_messages:write", "post"), user.SetPost())
+	usersG.DELETE("/:id/posts/:pid/reactions/:reaction", rest.DeleteReaction("profile_messages:write", "post"), user.SetPost())
 	// Bookmark
 	usersG.GET("/:id/posts/:pid/bookmarks", user.PostBookmarks(), user.SetPost())
 	usersG.POST("/:id/posts/:pid/bookmarks", user.NewPostBookmark(), user.SetPost())
@@ -152,6 +156,10 @@ func Init(enableLog bool) *echo.Echo {
 	// Votes
 	usersG.GET("/:id/posts/:pid/comments/:cid/votes", user.PostCommentVotes(), user.SetPost(), user.SetComment())
 	usersG.POST("/:id/posts/:pid/comments/:cid/votes", user.NewPostCommentVote(), user.SetPost(), user.SetComment())
+	// Reactions
+	usersG.GET("/:id/posts/:pid/comments/:cid/reactions", rest.Reactions("profile_comments:read", "comment"), user.SetPost(), user.SetComment())
+	usersG.POST("/:id/posts/:pid/comments/:cid/reactions", rest.NewReactionTo("profile_comments:write", "comment"), user.SetPost(), user.SetComment())
+	usersG.DELETE("/:id/posts/:pid/comments/:cid/reactions/:reaction", rest.DeleteReaction("profile_comments:write", "comment"), user.SetPost(), user.SetComment())
 	usersG.GET("/:id/posts/:pid/comments/:cid/revisions", rest.CommentRevisions("profile_comments:read"), user.SetPost(), user.SetComment())
 
 	/**************************************************************************
@@ -209,6 +217,12 @@ func Init(enableLog bool) *echo.Echo {
 	// Disabled. At the moment pms' edit is not supported
 	//meG.PUT("/pms/:other/:pmid", me.EditPm(), me.SetPm())
 	meG.DELETE("/pms/:other/:pmid", me.DeletePm(), me.SetPm())
+	// votes and reactions, of the two users of the conversation
+	meG.GET("/pms/:other/:pmid/votes", me.PmVotes(), me.SetPm())
+	meG.POST("/pms/:other/:pmid/votes", me.NewPmVote(), me.SetPm())
+	meG.GET("/pms/:other/:pmid/reactions", rest.Reactions("pms:read", "pm"), me.SetPm())
+	meG.POST("/pms/:other/:pmid/reactions", rest.NewReactionTo("pms:write", "pm"), me.SetPm())
+	meG.DELETE("/pms/:other/:pmid/reactions/:reaction", rest.DeleteReaction("pms:write", "pm"), me.SetPm())
 
 	// uses setPostlist middleware
 	meG.GET("/posts", me.Posts(), setPostlist())
@@ -221,6 +235,10 @@ func Init(enableLog bool) *echo.Echo {
 	meG.GET("/posts/:pid/votes", me.PostVotes(), me.SetPost())
 	// Vote can be used to add/edit/delete the vote, just changing the vote value
 	meG.POST("/posts/:pid/votes", me.NewPostVote(), me.SetPost())
+	// Reactions
+	meG.GET("/posts/:pid/reactions", rest.Reactions("profile_messages:read", "post"), me.SetPost())
+	meG.POST("/posts/:pid/reactions", rest.NewReactionTo("profile_messages:write", "post"), me.SetPost())
+	meG.DELETE("/posts/:pid/reactions/:reaction", rest.DeleteReaction("profile_messages:write", "post"), me.SetPost())
 	// Bookmark
 	meG.GET("/posts/:pid/bookmarks", me.PostBookmarks(), me.SetPost())
 	meG.POST("/posts/:pid/bookmarks", me.NewPostBookmark(), me.SetPost())
@@ -250,6 +268,10 @@ func Init(enableLog bool) *echo.Echo {
 	// Votes
 	meG.GET("/posts/:pid/comments/:cid/votes", me.PostCommentVotes(), me.SetPost(), me.SetComment())
 	meG.POST("/posts/:pid/comments/:cid/votes", me.NewPostCommentVote(), me.SetPost(), me.SetComment())
+	// Reactions
+	meG.GET("/posts/:pid/comments/:cid/reactions", rest.Reactions("profile_comments:read", "comment"), me.SetPost(), me.SetComment())
+	meG.POST("/posts/:pid/comments/:cid/reactions", rest.NewReactionTo("profile_comments:write", "comment"), me.SetPost(), me.SetComment())
+	meG.DELETE("/posts/:pid/comments/:cid/reactions/:reaction", rest.DeleteReaction("profile_comments:write", "comment"), me.SetPost(), me.SetComment())
 	meG.GET("/posts/:pid/comments/:cid/revisions", rest.CommentRevisions("profile_comments:read"), me.SetPost(), me.SetComment())
 
 	/**************************************************************************
@@ -280,6 +302,10 @@ func Init(enableLog bool) *echo.Echo {
 	projectG.GET("/:id/posts/:pid/votes", project.PostVotes(), project.SetPost())
 	// Vote can be used to add/edit/delete the vote, just changing the vote value
 	projectG.POST("/:id/posts/:pid/votes", project.NewPostVote(), project.SetPost())
+	// Reactions
+	projectG.GET("/:id/posts/:pid/reactions", rest.Reactions("project_messages:read", "post"), project.SetPost())
+	projectG.POST("/:id/posts/:pid/reactions", rest.NewReactionTo("project_messages:write", "post"), project.SetPost())
+	projectG.DELETE("/:id/posts/:pid/reactions/:reaction", rest.DeleteReaction("project_messages:write", "post"), project.SetPost())
 	// Bookmark
 	projectG.GET("/:id/posts/:pid/bookmarks", project.PostBookmarks(), project.SetPost())
 	projectG.POST("/:id/posts/:pid/bookmarks", project.NewPostBookmark(), project.SetPost())
@@ -309,7 +335,17 @@ func Init(enableLog bool) *echo.Echo {
 	// Votes
 	projectG.GET("/:id/posts/:pid/comments/:cid/votes", project.PostCommentVotes(), project.SetPost(), project.SetComment())
 	projectG.POST("/:id/posts/:pid/comments/:cid/votes", project.NewPostCommentVote(), project.SetPost(), project.SetComment())
+	// Reactions
+	projectG.GET("/:id/posts/:pid/comments/:cid/reactions", rest.Reactions("project_comments:read", "comment"), project.SetPost(), project.SetComment())
+	projectG.POST("/:id/posts/:pid/comments/:cid/reactions", rest.NewReactionTo("project_comments:write", "comment"), project.SetPost(), project.SetComment())
+	projectG.DELETE("/:id/posts/:pid/comments/:cid/reactions/:reaction", rest.DeleteReaction("project_comments:write", "comment"), project.SetPost(), project.SetComment())
 	projectG.GET("/:id/posts/:pid/comments/:cid/revisions", rest.CommentRevisions("project_comments:read"), project.SetPost(), project.SetComment())
+
+	/**************************************************************************
+	* ROUTE /reactions
+	* Authorization required
+	***************************************************************************/
+	basePath.GET("/reactions", rest.ReactionImages(), authorization())
 
 	/**************************************************************************
 	* ROUTE /search

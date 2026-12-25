@@ -147,6 +147,10 @@ func (prj *Project) Postlist(options PostlistOptions) *[]ExistingPost {
 		Joins("JOIN "+users+" ON "+users+".counter = "+projectPosts+".to"). //PostListOptions.Language support
 		Where(`"to" = ?`, prj.ID())
 
+	if options.Viewer != 0 {
+		query = query.Where(projectPosts+`."from" NOT IN (SELECT "to" FROM blacklist WHERE "from" = ?)`, options.Viewer)
+	}
+
 	options.Model = projectPost
 	query = postlistQueryBuilder(query, options)
 	if err := query.Scan(&posts); err != nil {

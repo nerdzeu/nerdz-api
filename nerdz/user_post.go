@@ -222,6 +222,10 @@ func (post *UserPost) Comments(options CommentlistOptions) *[]ExistingComment {
 
 	query := Db().Model(UserPostComment{})
 	query = commentlistQueryBuilder(query, options).Where(&UserPostComment{Hpid: post.ID()})
+	if options.Viewer != 0 {
+		// nothing of the board of a blacklisted user
+		query = query.Where(`"to" NOT IN (SELECT "to" FROM blacklist WHERE "from" = ?)`, options.Viewer)
+	}
 	if err := query.Scan(&comments); err != nil {
 		log.Errorf("(UserPost::Comments) Error in query.Scan: %s", err)
 	}

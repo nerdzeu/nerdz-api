@@ -19,14 +19,18 @@ package nerdz
 
 import "github.com/labstack/gommon/log"
 
-// postExtra returns the number of comments of the post, the vote of the user
+// postExtra returns the number of comments of the post (without the ones of the
+// users in the blacklist of the user, that are not shown), the vote of the user
 // and if the user disabled the notifications for the post (locked it)
 func postExtra(hpid uint64, project bool, user uint64) (comments uint64, vote int8, locked bool) {
-	q := `SELECT (SELECT COUNT(*) FROM comments WHERE hpid = $1),
+	q := `SELECT (SELECT COUNT(*) FROM comments WHERE hpid = $1
+            AND "from" NOT IN (SELECT "to" FROM blacklist WHERE "from" = $2)
+            AND "to" NOT IN (SELECT "to" FROM blacklist WHERE "from" = $2)),
         COALESCE((SELECT vote FROM thumbs WHERE hpid = $1 AND "from" = $2), 0),
         EXISTS(SELECT 1 FROM posts_no_notify WHERE hpid = $1 AND "user" = $2)`
 	if project {
-		q = `SELECT (SELECT COUNT(*) FROM groups_comments WHERE hpid = $1),
+		q = `SELECT (SELECT COUNT(*) FROM groups_comments WHERE hpid = $1
+            AND "from" NOT IN (SELECT "to" FROM blacklist WHERE "from" = $2)),
         COALESCE((SELECT vote FROM groups_thumbs WHERE hpid = $1 AND "from" = $2), 0),
         EXISTS(SELECT 1 FROM groups_posts_no_notify WHERE hpid = $1 AND "user" = $2)`
 	}

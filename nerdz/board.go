@@ -52,6 +52,7 @@ type PostlistOptions struct {
 	OlderModel igor.DBModel // igor.DBModel required when the older identifier is fetched from a view
 	Newer      uint64       // if specified, tells to the function using this struct to return N posts NEWER (created after) the post with the specified "Newer" ID
 	NewerModel igor.DBModel // igor.DBModel required when the newer identifier is fetched from a view
+	Viewer     uint64       // if specified, the ID of the user that reads a board: what the users in their blacklist wrote is not returned
 }
 
 // CommentlistOptions is used to specify the options for a list of comments
@@ -59,6 +60,8 @@ type CommentlistOptions struct {
 	N     uint8  // number of comments to return
 	Older uint64 // if specified, tells to the function that is using this struct to return N comments OLDER (created before) than the comment with the spefified "Older" ID
 	Newer uint64 // if specified, tells to the function that is using this struct to return N comments NEWER (created after) than the comment with the spefified "Newer" ID
+	// Viewer, if specified, is the ID of the user that reads: the comments of the users in their blacklist are not returned
+	Viewer uint64
 }
 
 // Board is the interface that wraps the methods common to every board.
@@ -67,6 +70,15 @@ type Board interface {
 	Info() *Info
 	// The return value type of Postlist must be changed by type assertion.
 	Postlist(PostlistOptions) *[]ExistingPost
+}
+
+// messageType returns the type, in the messages view, of the posts of model: the posts of the
+// users and the ones of the projects have separate ids, so an id alone can be of two posts
+func messageType(model igor.DBModel) uint8 {
+	if model.TableName() == (UserPost{}).TableName() {
+		return UserPostID
+	}
+	return ProjectPostID
 }
 
 // postlistQueryBuilder returns the same pointer passed as first argument, with new specified options setted
@@ -103,7 +115,8 @@ func postlistQueryBuilder(query *igor.Database, options PostlistOptions, user ..
 				(SELECT "time" FROM `+options.NewerModel.TableName()+` WHERE hpid = ?)
 				AND
 				(SELECT "time" FROM `+options.OlderModel.TableName()+` WHERE hpid = ?)
-				AND hpid NOT IN (?)`, options.Newer, options.Older, []uint64{options.Newer, options.Older})
+				AND NOT (type = ? AND hpid = ?) AND NOT (type = ? AND hpid = ?)`, options.Newer, options.Older,
+				messageType(options.NewerModel), options.Newer, messageType(options.OlderModel), options.Older)
 		} else {
 			query = query.Where("hpid BETWEEN ? AND ?", options.Newer, options.Older)
 		}
@@ -112,7 +125,7 @@ func postlistQueryBuilder(query *igor.Database, options PostlistOptions, user ..
 			query = query.Where(
 				`"time" <= (
 					SELECT "time" FROM `+options.OlderModel.TableName()+` WHERE hpid = ?
-				) AND hpid <> ?`, options.Older, options.Older)
+				) AND NOT (type = ? AND hpid = ?)`, options.Older, messageType(options.OlderModel), options.Older)
 		} else {
 			query = query.Where("hpid < ?", options.Older)
 		}
@@ -121,7 +134,7 @@ func postlistQueryBuilder(query *igor.Database, options PostlistOptions, user ..
 			query = query.Where(
 				`"time" >= (
 					SELECT "time" FROM `+options.NewerModel.TableName()+` WHERE hpid = ?
-				) AND hpid <> ?`, options.Newer, options.Newer)
+				) AND NOT (type = ? AND hpid = ?)`, options.Newer, messageType(options.NewerModel), options.Newer)
 		} else {
 			query = query.Where("hpid > ?", options.Newer)
 		}
@@ -157,6 +170,10 @@ func commentlistQueryBuilder(query *igor.Database, options CommentlistOptions) *
 		query = query.Where("hcid < ?", options.Older)
 	} else if options.Newer != 0 {
 		query = query.Where("hcid > ?", options.Newer)
+	}
+
+	if options.Viewer != 0 {
+		query = query.Where(`"from" NOT IN (SELECT "to" FROM blacklist WHERE "from" = ?)`, options.Viewer)
 	}
 
 	return query

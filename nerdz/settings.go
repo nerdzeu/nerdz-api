@@ -115,7 +115,7 @@ const (
 )
 
 var (
-	githubURL   = regexp.MustCompile(`(?i)^https?://(www\.)?github\.com/[a-z0-9]+$`)
+	githubURL   = regexp.MustCompile(`(?i)^https?://(www\.)?github\.com/[a-z0-9-]+$`)
 	facebookURL = []*regexp.Regexp{
 		regexp.MustCompile(`(?i)^https?://(([a-z]{2}\-[a-z]{2})|www)\.facebook\.com/people/[^/]+/([a-z0-9_\-]+)`),
 		regexp.MustCompile(`(?i)^https?://(([a-z]{2}\-[a-z]{2})|www)\.facebook\.com/profile\.php\?id\=([0-9]+)`),
@@ -134,13 +134,15 @@ func IsValidURL(value string) bool {
 		!strings.ContainsAny(value, " \t\r\n<>\"")
 }
 
+// the names of pg_timezone_names a user can choose: PHP, that the website uses, doesn't know the others
+const timezoneCondition = `(name !~ '^(posix|Etc|SystemV)/' AND name ~ '^[A-Z][A-Za-z_]+/[A-Za-z0-9_/+-]+$' OR name = 'UTC')`
+
 // Timezones returns the time zones a user can choose: the ones of PostgreSQL, without the
 // aliases of the posix and Etc folders
 func Timezones() []string {
 	var zones []string
 	rows, err := Db().DB().Query(`SELECT name FROM pg_timezone_names
-		WHERE name !~ '^(posix|Etc|SystemV)/' AND name ~ '^[A-Z][A-Za-z_]+/[A-Za-z0-9_/+-]+$' OR name = 'UTC'
-		ORDER BY name`)
+		WHERE ` + timezoneCondition + ` ORDER BY name`)
 	if err != nil {
 		return zones
 	}
@@ -159,7 +161,7 @@ func Timezones() []string {
 
 func isTimezone(zone string) bool {
 	var ok bool
-	_ = Db().DB().QueryRow(`SELECT EXISTS (SELECT 1 FROM pg_timezone_names WHERE name = $1)`, zone).Scan(&ok)
+	_ = Db().DB().QueryRow(`SELECT EXISTS (SELECT 1 FROM pg_timezone_names WHERE name = $1 AND `+timezoneCondition+`)`, zone).Scan(&ok)
 	return ok
 }
 

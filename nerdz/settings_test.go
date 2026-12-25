@@ -24,3 +24,18 @@ func TestIsValidURL(t *testing.T) {
 		}
 	}
 }
+
+func TestSettingsAcceptedByTheWebsite(t *testing.T) {
+	for value, valid := range map[string]bool{"Europe/Rome": true, "UTC": true, "Etc/GMT+5": false, "EST": false, "posix/Europe/Rome": false} {
+		_, err := newTestUser(t, 14).UpdateSettings(&nerdz.SettingsUpdate{Timezone: &value})
+		if (err == nil) != valid {
+			t.Errorf("time zone %q: %v", value, err)
+		}
+	}
+	for value, valid := range map[string]bool{"https://github.com/some-user": true, "https://github.com/some/repo": false} {
+		_, err := newTestUser(t, 14).UpdateSettings(&nerdz.SettingsUpdate{Github: &value})
+		if (err == nil) != valid {
+			t.Errorf("github %q: %v", value, err)
+		}
+	}
+}

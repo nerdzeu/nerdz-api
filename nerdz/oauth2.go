@@ -25,6 +25,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/labstack/gommon/log"
 	"github.com/nerdzeu/nerdz-api/utils"
 	"github.com/openshift/osin"
 )
@@ -253,13 +254,21 @@ func (s *OAuth2Storage) SaveAccess(accessData *osin.AccessData) error {
 		return err
 	}
 
-	// The tokens that father renewed: the client got father, so it doesn't need them any more.
-	// father itself stays until its successor is renewed: when the answer with the new tokens is
-	// lost, the client can still log in with the ones it has.
-	if father.AccessDataID.Valid {
-		return deletePair(`a.id = $1`, father.AccessDataID.Int64)
-	}
+	endRenewedBy(&father)
 	return nil
+}
+
+// endRenewedBy deletes the tokens that father, the ones just renewed, had renewed: the client got
+// father, so it doesn't need them any more. father itself stays until its successor is renewed:
+// when the answer with the new tokens is lost, the client can still log in with the ones it has.
+func endRenewedBy(father *OAuth2AccessData) {
+	if !father.AccessDataID.Valid {
+		return
+	}
+	if err := deletePair(`a.id = $1`, father.AccessDataID.Int64); err != nil {
+		// not an error of the renewal: the new tokens are saved, and the client must get them
+		log.Errorf("the tokens renewed by the access token %d stay: %s", father.ID, err)
+	}
 }
 
 // LoadAccess retrieves access data by token. osin.Client information MUST be loaded together.

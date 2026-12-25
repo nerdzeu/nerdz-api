@@ -93,3 +93,22 @@ func TestClientScopes(t *testing.T) {
 		}
 	}
 }
+
+// The new tokens are saved: when the old ones can't be deleted, the client gets the new ones anyway
+func TestRenewWithoutCleanup(t *testing.T) {
+	execute(t, `CREATE FUNCTION keep_tokens() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'kept'; END $$`)
+	execute(t, `CREATE TRIGGER keep_tokens BEFORE DELETE ON oauth2_access FOR EACH ROW EXECUTE FUNCTION keep_tokens()`)
+	t.Cleanup(func() { execute(t, `DROP FUNCTION keep_tokens() CASCADE`) })
+	var from *osin.AccessData
+	for _, name := range []string{"k1", "k2", "k3"} {
+		data := &osin.AccessData{Client: client2, AccessData: from, AccessToken: name, RefreshToken: "r" + name,
+			ExpiresIn: 60, Scope: "profile:read", RedirectUri: "http://localhost/", UserData: me.Counter}
+		if err := store.SaveAccess(data); err != nil {
+			t.Fatalf("%s: %s", name, err)
+		}
+		var err error
+		if from, err = store.LoadRefresh("r" + name); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

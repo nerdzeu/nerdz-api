@@ -40,27 +40,14 @@ func (user *User) SearchUsers(q string, n int) []*User {
 		return nil
 	}
 	p := likePattern(q)
-	rows, err := Db().DB().Query(`SELECT counter FROM users
+	var ret []*User
+	for _, other := range Users(directoryIDs(`SELECT counter FROM users
         WHERE username ILIKE $1 || '%' OR (name || ' ' || surname) ILIKE '%' || $1 || '%'
         ORDER BY lower(username) = lower($2) DESC, username ILIKE $1 || '%' DESC, last DESC
-        LIMIT $3`, p, q, n)
-	if err != nil {
-		log.Errorf("SearchUsers: %s", err)
-		return nil
-	}
-	defer func() { _ = rows.Close() }()
-	var ret []*User
-	for rows.Next() {
-		var id uint64
-		if rows.Scan(&id) != nil {
-			continue
-		}
-		if other, err := NewUser(id); err == nil && user.CanSee(other) {
+        LIMIT $3`, p, q, n)) {
+		if user.CanSee(other) {
 			ret = append(ret, other)
 		}
-	}
-	if err := rows.Err(); err != nil {
-		log.Errorf("SearchUsers: %s", err)
 	}
 	return ret
 }
@@ -72,27 +59,14 @@ func (user *User) SearchProjects(q string, n int) []*Project {
 		return nil
 	}
 	p := likePattern(q)
-	rows, err := Db().DB().Query(`SELECT counter FROM groups
+	var ret []*Project
+	for _, project := range Projects(directoryIDs(`SELECT counter FROM groups
         WHERE name ILIKE '%' || $1 || '%' OR description ILIKE '%' || $1 || '%'
         ORDER BY lower(name) = lower($2) DESC, name ILIKE $1 || '%' DESC, name ILIKE '%' || $1 || '%' DESC, name
-        LIMIT $3`, p, q, n)
-	if err != nil {
-		log.Errorf("SearchProjects: %s", err)
-		return nil
-	}
-	defer func() { _ = rows.Close() }()
-	var ret []*Project
-	for rows.Next() {
-		var id uint64
-		if rows.Scan(&id) != nil {
-			continue
-		}
-		if project, err := NewProject(id); err == nil && user.CanSee(project) {
+        LIMIT $3`, p, q, n)) {
+		if user.CanSee(project) {
 			ret = append(ret, project)
 		}
-	}
-	if err := rows.Err(); err != nil {
-		log.Errorf("SearchProjects: %s", err)
 	}
 	return ret
 }
@@ -216,29 +190,38 @@ func (user *User) matchedComments(results []SearchResult, q string, hashtag bool
 			log.Errorf("(SearchPosts) matched comments: %s", err)
 			continue
 		}
+		// the comments are read after the rows: a query while they are open needs another
+		// connection of the pool, that may not come (nerdz.init)
+		matched := map[uint64][]uint64{}
 		for rows.Next() {
 			var hcid, hpid uint64
-			if rows.Scan(&hcid, &hpid) != nil {
-				continue
-			}
-			result := &results[index[hpid]]
-			if len(result.Comments) >= MaxMatchedComments {
-				continue
-			}
-			var comment ExistingComment
-			if postType == UserPostID {
-				comment, err = NewUserPostComment(hcid)
-			} else {
-				comment, err = NewProjectPostComment(hcid)
-			}
-			if err == nil {
-				result.Comments = append(result.Comments, comment)
+			if rows.Scan(&hcid, &hpid) == nil && len(matched[hpid]) < MaxMatchedComments {
+				matched[hpid] = append(matched[hpid], hcid)
 			}
 		}
 		if err := rows.Err(); err != nil {
 			log.Errorf("(SearchPosts) matched comments: %s", err)
 		}
 		_ = rows.Close()
+		for _, hpid := range hpids {
+			results[index[hpid]].addComments(postType, matched[hpid])
+		}
+	}
+}
+
+// addComments adds to the result, a post of type postType, its comments hcids
+func (result *SearchResult) addComments(postType uint8, hcids []uint64) {
+	for _, hcid := range hcids {
+		var comment ExistingComment
+		var err error
+		if postType == UserPostID {
+			comment, err = NewUserPostComment(hcid)
+		} else {
+			comment, err = NewProjectPostComment(hcid)
+		}
+		if err == nil {
+			result.Comments = append(result.Comments, comment)
+		}
 	}
 }
 
@@ -267,26 +250,37 @@ func (user *User) Bookmarks(n int, before *time.Time) ([]ExistingPost, []time.Ti
 		return nil, nil, err
 	}
 	defer func() { _ = rows.Close() }()
-	var posts []ExistingPost
-	var times []time.Time
+	type bookmark struct {
+		hpid uint64
+		when time.Time
+		t    uint8
+	}
+	var bookmarks []bookmark
 	for rows.Next() {
-		var hpid uint64
-		var when time.Time
-		var t uint8
-		if err = rows.Scan(&hpid, &when, &t); err != nil {
+		var b bookmark
+		if err = rows.Scan(&b.hpid, &b.when, &b.t); err != nil {
 			return nil, nil, err
 		}
+		bookmarks = append(bookmarks, b)
+	}
+	if err = rows.Err(); err != nil {
+		return nil, nil, err
+	}
+	// the posts after the rows, as in matchedComments
+	var posts []ExistingPost
+	var times []time.Time
+	for _, b := range bookmarks {
 		var post ExistingPost
-		if t == UserPostID {
-			post, err = NewUserPost(hpid)
+		if b.t == UserPostID {
+			post, err = NewUserPost(b.hpid)
 		} else {
-			post, err = NewProjectPost(hpid)
+			post, err = NewProjectPost(b.hpid)
 		}
 		if err != nil {
 			continue
 		}
 		posts = append(posts, post)
-		times = append(times, when)
+		times = append(times, b.when)
 	}
-	return posts, times, rows.Err()
+	return posts, times, nil
 }

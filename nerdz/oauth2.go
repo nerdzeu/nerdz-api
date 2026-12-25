@@ -50,6 +50,30 @@ func (s *OAuth2Storage) isValidScope(scope string) error {
 	return nil
 }
 
+// AllowsScope returns an error when the client was not registered with every scope of scope: the
+// scopes of its registration are the most it can ask for.
+func (d *OAuth2Client) AllowsScope(scope string) error {
+	registered := FullScopes(d.Scope)
+	for _, s := range FullScopes(scope) {
+		if !Grants(registered, s) {
+			return errors.New("the application is not registered for the scope " + s)
+		}
+	}
+	return nil
+}
+
+// ErrOAuth2Storage is the error of a token that could not be read, that may be valid: not the one
+// of a token that does not exist
+var ErrOAuth2Storage = errors.New("can't read the token")
+
+// notFound returns the error of a token whose query failed with err
+func notFound(what string, err error) error {
+	if errors.Is(err, sql.ErrNoRows) {
+		return errors.New(what + " not found")
+	}
+	return fmt.Errorf("%w: %w", ErrOAuth2Storage, err)
+}
+
 // OAuth2Storage implements osin.Storage interface
 type OAuth2Storage struct {
 }
@@ -90,10 +114,15 @@ func (s *OAuth2Storage) SaveAuthorize(data *osin.AuthorizeData) error {
 	if err = s.isValidScope(data.Scope); err != nil {
 		return fmt.Errorf("saving authorize: %w", err)
 	}
+	if client, ok := data.Client.(*OAuth2Client); ok {
+		if err = client.AllowsScope(data.Scope); err != nil {
+			return fmt.Errorf("saving authorize: %w", err)
+		}
+	}
 
 	d := &OAuth2AuthorizeData{
 		ClientID: clientID,
-		Code:     data.Code,
+		Code:     HashToken(data.Code),
 		// CreatedAt field is automatically filled by the dbms
 		ExpiresIn:   uint64(data.ExpiresIn),
 		RedirectURI: data.RedirectUri,
@@ -111,12 +140,9 @@ func (s *OAuth2Storage) SaveAuthorize(data *osin.AuthorizeData) error {
 // Optionally can return error if expired.
 func (s *OAuth2Storage) LoadAuthorize(code string) (*osin.AuthorizeData, error) {
 	authorize := new(OAuth2AuthorizeData)
-	e := Db().Model(OAuth2AuthorizeData{}).Where(&OAuth2AuthorizeData{Code: code}).Scan(authorize)
-	if e != nil {
-		return nil, e
-	}
-	if code != authorize.Code {
-		return nil, errors.New("authorization data not found")
+	hash, plain := tokenKeys(code)
+	if e := Db().Model(OAuth2AuthorizeData{}).Where("code IN (?, ?)", hash, plain).Scan(authorize); e != nil {
+		return nil, notFound("authorization code", e)
 	}
 
 	authData := &osin.AuthorizeData{
@@ -143,11 +169,13 @@ func (s *OAuth2Storage) LoadAuthorize(code string) (*osin.AuthorizeData, error) 
 
 // RemoveAuthorize revokes or deletes the authorization code.
 func (s *OAuth2Storage) RemoveAuthorize(code string) error {
-	return Db().Where(&OAuth2AuthorizeData{Code: code}).Delete(OAuth2AuthorizeData{})
+	hash, plain := tokenKeys(code)
+	return Db().Where("code IN (?, ?)", hash, plain).Delete(OAuth2AuthorizeData{})
 }
 
 // SaveAccess writes osin.AccessData.
 // If RefreshToken is not blank, it must save in a way that can be loaded using LoadRefresh.
+// When it renews other tokens (accessData.AccessData, from LoadRefresh), the ones they renewed end.
 func (s *OAuth2Storage) SaveAccess(accessData *osin.AccessData) error {
 	var clientID uint64
 	var err error
@@ -160,9 +188,10 @@ func (s *OAuth2Storage) SaveAccess(accessData *osin.AccessData) error {
 	}
 
 	var accessDataIDPtr sql.NullInt64
+	var father OAuth2AccessData
 	if accessData.AccessData != nil {
-		var father OAuth2AccessData
-		if err = Db().Model(OAuth2AccessData{}).Where(&OAuth2AccessData{AccessToken: accessData.AccessData.AccessToken}).Scan(&father); err != nil {
+		if err = Db().Model(OAuth2AccessData{}).Where("access_token IN (?, ?)",
+			HashToken(accessData.AccessData.AccessToken), accessData.AccessData.AccessToken).Scan(&father); err != nil {
 			return errors.New("error fetching parent Access Data ID")
 		}
 
@@ -173,8 +202,9 @@ func (s *OAuth2Storage) SaveAccess(accessData *osin.AccessData) error {
 	var authorizeDataIDPtr sql.NullInt64
 	if accessData.AuthorizeData != nil {
 		var authorizeData OAuth2AuthorizeData
-		if err = Db().Model(OAuth2AuthorizeData{}).Where(&OAuth2AuthorizeData{Code: accessData.AuthorizeData.Code}).Scan(&authorizeData); err != nil {
-			return fmt.Errorf("SaveAccess: can't load authorize data with code: %s", accessData.AuthorizeData.Code)
+		hash, plain := tokenKeys(accessData.AuthorizeData.Code)
+		if err = Db().Model(OAuth2AuthorizeData{}).Where("code IN (?, ?)", hash, plain).Scan(&authorizeData); err != nil {
+			return errors.New("SaveAccess: can't load the authorize data of the code")
 		}
 
 		authorizeDataIDPtr.Int64, authorizeDataIDPtr.Valid = int64(authorizeData.ID), true
@@ -186,7 +216,7 @@ func (s *OAuth2Storage) SaveAccess(accessData *osin.AccessData) error {
 
 	oauthAccessData := &OAuth2AccessData{
 		AccessDataID:    accessDataIDPtr,
-		AccessToken:     accessData.AccessToken,
+		AccessToken:     HashToken(accessData.AccessToken),
 		AuthorizeDataID: authorizeDataIDPtr,
 		ClientID:        clientID,
 		//CreatedAt:       accessData.CreatedAt, <- dbms handled
@@ -198,7 +228,7 @@ func (s *OAuth2Storage) SaveAccess(accessData *osin.AccessData) error {
 	if accessData.RefreshToken != "" {
 		// Create refresh token
 		var newRefreshToken OAuth2RefreshToken
-		newRefreshToken.Token = accessData.RefreshToken
+		newRefreshToken.Token = HashToken(accessData.RefreshToken)
 		if err := tx.Create(&newRefreshToken); err != nil {
 			if rollbackErr := tx.Rollback(); rollbackErr != nil {
 				return fmt.Errorf("SaveAccess(CreateRefreshToken): %w, Rollback: %w", err, rollbackErr)
@@ -223,6 +253,12 @@ func (s *OAuth2Storage) SaveAccess(accessData *osin.AccessData) error {
 		return err
 	}
 
+	// The tokens that father renewed: the client got father, so it doesn't need them any more.
+	// father itself stays until its successor is renewed: when the answer with the new tokens is
+	// lost, the client can still log in with the ones it has.
+	if father.AccessDataID.Valid {
+		return deletePair(`a.id = $1`, father.AccessDataID.Int64)
+	}
 	return nil
 }
 
@@ -230,17 +266,23 @@ func (s *OAuth2Storage) SaveAccess(accessData *osin.AccessData) error {
 // osin.AuthorizeData and osin.AccessData DON'T NEED to be loaded if not easily available.
 // Optionally can return error if expired.
 func (s *OAuth2Storage) LoadAccess(token string) (*osin.AccessData, error) {
-	return s.loadAccess(token, true)
+	oad := new(OAuth2AccessData)
+	hash, plain := tokenKeys(token)
+	if err := Db().Model(OAuth2AccessData{}).Where("access_token IN (?, ?)", hash, plain).Scan(oad); err != nil {
+		return nil, notFound("access token", err)
+	}
+	ret, err := s.accessData(oad, true)
+	if err != nil {
+		return nil, err
+	}
+	// not the refresh token: the database has only its hash
+	ret.AccessToken = token
+	return ret, nil
 }
 
-// loadAccess loads the access data of token. When checkExpiration is false an expired
-// access token is loaded too: refreshing a token is what you do after it expired.
-func (s *OAuth2Storage) loadAccess(token string, checkExpiration bool) (*osin.AccessData, error) {
-	oad := new(OAuth2AccessData)
-	if err := Db().Model(OAuth2AccessData{}).Where(&OAuth2AccessData{AccessToken: token}).Scan(oad); err != nil {
-		return nil, errors.New("LoadAccess: AccessToken not found")
-	}
-
+// accessData returns the access data of the row oad, without its tokens. When checkExpiration is
+// false an expired one is returned too: refreshing a token is what you do after it expired.
+func (s *OAuth2Storage) accessData(oad *OAuth2AccessData, checkExpiration bool) (*osin.AccessData, error) {
 	var ret osin.AccessData
 
 	ret.CreatedAt = oad.CreatedAt
@@ -257,49 +299,48 @@ func (s *OAuth2Storage) loadAccess(token string, checkExpiration bool) (*osin.Ac
 
 	// here, for the requests, the streams and the refresh of the tokens
 	if banned, err := (&User{Counter: oad.UserID}).Banned(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrOAuth2Storage, err)
 	} else if banned {
 		return nil, errors.New("this account is banned")
 	}
 
-	ret.AccessToken = token
 	ret.Scope = oad.Scope
 	ret.RedirectUri = oad.RedirectURI
 	ret.UserData = oad.UserID
-
-	if oad.RefreshTokenID.Valid {
-		var refreshToken OAuth2RefreshToken
-		if err := Db().First(&refreshToken, uint64(oad.RefreshTokenID.Int64)); err != nil {
-			return nil, err
-		}
-		ret.RefreshToken = refreshToken.Token
-	}
 
 	return &ret, nil
 }
 
 // RemoveAccess revokes or deletes an osin.AccessData.
 func (s *OAuth2Storage) RemoveAccess(token string) error {
-	return Db().Where(&OAuth2AccessData{AccessToken: token}).Delete(OAuth2AccessData{})
+	hash, plain := tokenKeys(token)
+	return Db().Where("access_token IN (?, ?)", hash, plain).Delete(OAuth2AccessData{})
 }
 
 // LoadRefresh retrieves refresh osin.AccessData. osin.Client information MUST be loaded together.
 // osin.AuthorizeData and osin.AccessData DON'T NEED to be loaded if not easily available.
 // Optionally can return error if expired.
+// The AccessToken of the returned data is the one in the database, hashed: only SaveAccess uses it.
 func (s *OAuth2Storage) LoadRefresh(token string) (*osin.AccessData, error) {
 	var pointedAccessData OAuth2AccessData
 	var refreshToken OAuth2RefreshToken
-	if err := Db().Model(OAuth2RefreshToken{}).Where(&OAuth2RefreshToken{Token: token}).Scan(&refreshToken); err != nil || refreshToken.Token == "" {
-		return nil, errors.New("refresh token not found")
+	hash, plain := tokenKeys(token)
+	if err := Db().Model(OAuth2RefreshToken{}).Where("token IN (?, ?)", hash, plain).Scan(&refreshToken); err != nil {
+		return nil, notFound("refresh token", err)
 	}
 
 	var refreshTokenNullInt64 sql.NullInt64
 	refreshTokenNullInt64.Int64, refreshTokenNullInt64.Valid = int64(refreshToken.ID), true
 
 	if err := Db().Model(OAuth2AccessData{}).Where(&OAuth2AccessData{RefreshTokenID: refreshTokenNullInt64}).Scan(&pointedAccessData); err != nil {
+		return nil, notFound("refresh token", err)
+	}
+	ret, err := s.accessData(&pointedAccessData, false)
+	if err != nil {
 		return nil, err
 	}
-	return s.loadAccess(pointedAccessData.AccessToken, false)
+	ret.AccessToken, ret.RefreshToken = pointedAccessData.AccessToken, token
+	return ret, nil
 }
 
 // Revoke deletes token, an access or a refresh token, and the other one of the pair. A token that
@@ -308,17 +349,25 @@ func (s *OAuth2Storage) Revoke(token string) error {
 	if token == "" {
 		return nil
 	}
+	hash, plain := tokenKeys(token)
+	return deletePair(`a.access_token IN ($1, $2) OR r.token IN ($1, $2)`, hash, plain)
+}
+
+// deletePair deletes the access tokens (a) that match the condition, that can use their refresh
+// tokens (r) too, and the refresh tokens
+func deletePair(condition string, args ...any) error {
 	_, err := Db().DB().Exec(`WITH pair AS (
 			SELECT a.id, a.refresh_token_id FROM oauth2_access a LEFT JOIN oauth2_refresh r ON r.id = a.refresh_token_id
-			WHERE a.access_token = $1 OR r.token = $1
+			WHERE `+condition+`
 		), access AS (DELETE FROM oauth2_access WHERE id IN (SELECT id FROM pair))
-		DELETE FROM oauth2_refresh WHERE token = $1 OR id IN (SELECT refresh_token_id FROM pair)`, token)
+		DELETE FROM oauth2_refresh WHERE id IN (SELECT refresh_token_id FROM pair)`, args...)
 	return err
 }
 
 // RemoveRefresh revokes or deletes refresh osin.AccessData.
 func (s *OAuth2Storage) RemoveRefresh(token string) error {
-	return Db().Where(&OAuth2RefreshToken{Token: token}).Delete(OAuth2RefreshToken{})
+	hash, plain := tokenKeys(token)
+	return Db().Where("token IN (?, ?)", hash, plain).Delete(OAuth2RefreshToken{})
 }
 
 // Implementing the osin.Client interface

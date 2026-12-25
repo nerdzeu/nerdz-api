@@ -66,6 +66,10 @@ var (
 	checkEvery = time.Minute
 )
 
+// writeTimeout is how long a message can wait for a client that doesn't read it, before the stream
+// ends: without it a client that is gone without a word holds its connection and its goroutines
+var writeTimeout = 10 * time.Second
+
 // tokenValid tells whether the access token still authorizes the stream
 var tokenValid = func(token string) bool {
 	_, err := (&nerdz.OAuth2Storage{}).LoadAccess(token)
@@ -85,6 +89,14 @@ func offers(r *http.Request, name string) bool {
 		}
 	}
 	return false
+}
+
+// send sends the message to the client, within writeTimeout
+func send(ws *websocket.Conn, message string) error {
+	if err := ws.SetWriteDeadline(time.Now().Add(writeTimeout)); err != nil {
+		return err
+	}
+	return websocket.Message.Send(ws, message)
 }
 
 // session is a connection of the stream
@@ -239,7 +251,7 @@ func Notifications() echo.HandlerFunc {
 			ping, check := time.NewTicker(pingEvery), time.NewTicker(checkEvery)
 			defer ping.Stop()
 			defer check.Stop()
-			s.send = func(m string) error { return websocket.Message.Send(ws, m) }
+			s.send = func(m string) error { return send(ws, m) }
 			s.run(events, closed, ping.C, check.C)
 		})}.ServeHTTP(c.Response(), c.Request())
 		return nil

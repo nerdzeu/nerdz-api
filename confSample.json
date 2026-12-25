@@ -5,6 +5,7 @@
     "DbHost"     : "127.0.0.1",
     "DbPort"     : 0,
     "DbSSLMode"  : "disable",
+    "DbMaxConnections" : 20,
     "NERDZPath"  : "/path/of/nerdz_env/nerdz.eu/",
     "NERDZHost"  : "www.nerdz.eu",
     "EnableLog"  : true,

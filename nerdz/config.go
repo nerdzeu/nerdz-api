@@ -37,15 +37,17 @@ type Config struct {
 	DbHost     string // optional -> default: localhost
 	DbPort     uint16 // optional -> default: 5432
 	DbSSLMode  string // optional -> default: disable
-	NERDZPath  string
-	NERDZHost  string
-	Languages  []string
-	Scopes     []string
-	Templates  map[uint8]string
-	EnableLog  bool   //optional: default: false
-	Port       uint16 // API port, optional -> default: 7536
-	Host       string
-	Scheme     string
+	// DbMaxConnections is the most connections to the database: optional -> default: 20
+	DbMaxConnections int
+	NERDZPath        string
+	NERDZHost        string
+	Languages        []string
+	Scopes           []string
+	Templates        map[uint8]string
+	EnableLog        bool   //optional: default: false
+	Port             uint16 // API port, optional -> default: 7536
+	Host             string
+	Scheme           string
 	// NERDZScheme is the scheme of the website (NERDZHost): optional -> default: https
 	NERDZScheme string
 	// FCMServiceAccountFile is the path of the Firebase service account JSON used to send
@@ -140,6 +142,10 @@ func initConfiguration(path string) error {
 			}
 			Configuration.Templates[uint8(tplNumber)] = string(byteName)
 		}
+	}
+
+	if Configuration.DbMaxConnections <= 0 {
+		Configuration.DbMaxConnections = 20
 	}
 
 	if Configuration.Port == 0 {

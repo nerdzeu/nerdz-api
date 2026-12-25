@@ -213,10 +213,10 @@ func SetPm() echo.MiddlewareFunc {
 			}
 
 			errstr := "you're not authorized to see the requested PM"
-			if err := c.JSON(http.StatusUnauthorized, &rest.Response{
+			if err := c.JSON(http.StatusForbidden, &rest.Response{
 				HumanMessage: errstr,
 				Message:      errstr,
-				Status:       http.StatusUnauthorized,
+				Status:       http.StatusForbidden,
 				Success:      false,
 			}); err != nil {
 				log.Errorf("Error while writing response: %s", err.Error())

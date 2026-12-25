@@ -108,8 +108,8 @@ func TestTokensEnd(t *testing.T) {
 	t.Run("password", func(t *testing.T) {
 		user := newUser(t, "sec_password")
 		token := tokenFor(t, user)
-		refresh := sqlID(t, `INSERT INTO oauth2_refresh (token) VALUES ('sec-refresh') RETURNING id`)
-		sqlExec(t, `UPDATE oauth2_access SET refresh_token_id = $1 WHERE access_token = $2`, refresh, token)
+		refresh := sqlID(t, `INSERT INTO oauth2_refresh (token) VALUES ($1) RETURNING id`, nerdz.HashToken("sec-refresh"))
+		sqlExec(t, `UPDATE oauth2_access SET refresh_token_id = $1 WHERE access_token = $2`, refresh, nerdz.HashToken(token))
 		sqlExec(t, `UPDATE users SET last = now() WHERE counter = $1`, user)
 		wantStatus(t, "before", GETRequest("/v1/me", token), http.StatusOK)
 		sqlExec(t, `UPDATE users SET password = crypt('new', gen_salt('bf', 4)) WHERE counter = $1`, user)
@@ -120,8 +120,8 @@ func TestTokensEnd(t *testing.T) {
 	})
 	t.Run("revoke", func(t *testing.T) {
 		token := tokenFor(t, newUser(t, "sec_revoke"))
-		refresh := sqlID(t, `INSERT INTO oauth2_refresh (token) VALUES ('sec-revoke') RETURNING id`)
-		sqlExec(t, `UPDATE oauth2_access SET refresh_token_id = $1 WHERE access_token = $2`, refresh, token)
+		refresh := sqlID(t, `INSERT INTO oauth2_refresh (token) VALUES ($1) RETURNING id`, nerdz.HashToken("sec-revoke"))
+		sqlExec(t, `UPDATE oauth2_access SET refresh_token_id = $1 WHERE access_token = $2`, refresh, nerdz.HashToken(token))
 		req := httptest.NewRequest(http.MethodPost, "/v1/oauth2/revoke", strings.NewReader(url.Values{"token": {"sec-revoke"}}.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		res := httptest.NewRecorder()

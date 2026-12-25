@@ -206,3 +206,18 @@ type OtherID struct {
 	// required:true
 	Other uint64 `json:"other"`
 }
+
+// ListPage are the parameters of the lists of users and of projects (Page)
+//
+// swagger:parameters GetUserFriends GetUserFollowers GetUserFollowing GetProjectFollowing GetWhitelist GetWhitelisting GetBlacklist GetBlacklisting GetMeFriends GetMeFollowers GetMeFollowing GetMeProjectFollowing getMeWhitelist getMeWhitelisted getMeBlacklist getMeBlacklisting getProjectMembers getProjectFollowers
+type ListPage struct {
+	// n is the most elements to return, up to 100, in the order of their ids. Without it, the
+	// whole list.
+	//
+	// in: query
+	N int `json:"n"`
+	// offset is how many elements to skip, with n: a page shorter than n is the last
+	//
+	// in: query
+	Offset int `json:"offset"`
+}

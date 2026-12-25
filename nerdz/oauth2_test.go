@@ -171,8 +171,10 @@ func TestAccessOperations(t *testing.T) {
 
 	// Since createdAt is created by the dbms
 	access.CreatedAt = result.CreatedAt
-	// AccessData and Authorize data are optional, and thus not filled by LoadAccess
+	// AccessData and Authorize data are optional, and thus not filled by LoadAccess. The refresh
+	// token is stored hashed.
 	access.AccessData = nil
+	access.RefreshToken = ""
 	access.AuthorizeData = nil
 	if !reflect.DeepEqual(*access, *result) {
 		t.Fatalf("access and result shoud be equal, but are different:\n%v\n%v\n", *access, *result)
@@ -233,6 +235,10 @@ func TestRefreshOperations(t *testing.T) {
 	backAccesData := access.AccessData
 	access.AuthorizeData = nil
 	access.AccessData = nil
+	if result.AccessToken != nerdz.HashToken(access.AccessToken) {
+		t.Fatalf("LoadRefresh: access token %q", result.AccessToken)
+	}
+	result.AccessToken = access.AccessToken
 	if !reflect.DeepEqual(*access, *result) {
 		t.Fatalf("access and result are different, %v\n, \n%v", *access, *result)
 	}

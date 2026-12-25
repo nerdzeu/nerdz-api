@@ -28,7 +28,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/labstack/gommon/log"
 	"github.com/nerdzeu/nerdz-api/utils"
@@ -158,9 +157,11 @@ func (user *User) Interests() (interests []string) {
 
 // PersonalInfo returns a *PersonalInfo struct
 func (user *User) PersonalInfo() *PersonalInfo {
+	online, devices := user.online()
 	return &PersonalInfo{
 		Username:  user.Username,
-		IsOnline:  user.Viewonline && user.Last.Add(time.Duration(5)*time.Minute).After(time.Now()),
+		IsOnline:  online,
+		Devices:   devices,
 		Nation:    user.Lang,
 		Timezone:  user.Timezone,
 		Name:      user.Name,

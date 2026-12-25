@@ -25,6 +25,7 @@ import (
 // PersonalInfo is the struct that contains all the personal info of an user
 type PersonalInfo struct {
 	IsOnline  bool
+	Devices   []Device // the ones the user is online with
 	Nation    string
 	Timezone  string
 	Username  string
@@ -42,6 +43,7 @@ func (p *PersonalInfo) GetTO() *PersonalInfoTO {
 	return &PersonalInfoTO{
 		original:  p,
 		IsOnline:  p.IsOnline,
+		Devices:   p.Devices,
 		Nation:    p.Nation,
 		Timezone:  p.Timezone,
 		Username:  p.Username,

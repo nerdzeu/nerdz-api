@@ -39,8 +39,9 @@ import (
 const Protocol = "nerdz"
 
 // OnlineProtocol, offered by a client among the subprotocols, asks the stream to keep its user
-// online (users.last) while it is connected: the website does, in place of polling. The server
-// never answers with it. The other clients (the app) are not marked online by the stream.
+// online (users.last) while it is connected, on the device of MobileProtocol or DesktopProtocol:
+// the website does, in place of polling, and the app while it is on screen. The server never
+// answers with it.
 const OnlineProtocol = "nerdz.online"
 
 // ReadProtocol, offered by a client among the subprotocols, asks for the read events too
@@ -59,7 +60,7 @@ func isRead(ev *hub.Event) bool {
 
 // Intervals of the stream: a ping keeps the connection alive through the proxies; a check
 // closes it when its token is no longer valid (expired, or revoked at logout) and keeps the
-// user online. The website shows a user online for 5 minutes after users.last.
+// user online. A user is online for 2 minutes after users.last.
 var (
 	pingEvery  = 30 * time.Second
 	checkEvery = time.Minute
@@ -72,10 +73,7 @@ var tokenValid = func(token string) bool {
 }
 
 // markOnline sets the user online, like the online ping of the website
-var markOnline = func(user uint64) error {
-	_, err := nerdz.Db().DB().Exec(`UPDATE users SET "last" = NOW() WHERE counter = $1`, user)
-	return err
-}
+var markOnline = nerdz.MarkOnline
 
 // offers tells whether the client offered the subprotocol name
 func offers(r *http.Request, name string) bool {
@@ -94,8 +92,14 @@ type session struct {
 	user   uint64
 	token  string
 	online bool
-	read   bool // the client wants the read events
+	device nerdz.Device // the one the user is online with
+	read   bool         // the client wants the read events
 	send   func(string) error
+
+	presence  bool // the client wants the presence events
+	following []uint64
+	now       online // the users online
+	sent      string // the last presence event
 }
 
 // run forwards the events until the client goes away (closed), a message can't be sent or
@@ -104,8 +108,19 @@ func (s *session) run(events <-chan *hub.Event, closed <-chan struct{}, ping, ch
 	if s.online {
 		s.markOnline()
 	}
+	var changes <-chan online // never ready when the client doesn't want the presence events
+	if s.presence {
+		s.following = followedBy(s.user)
+		var unsubscribe func()
+		changes, unsubscribe = defaultPresence.subscribe()
+		defer unsubscribe()
+	}
 	for {
 		select {
+		case s.now = <-changes:
+			if s.sendPresence() != nil {
+				return
+			}
 		case ev := <-events:
 			if !s.read && isRead(ev) {
 				continue
@@ -125,14 +140,31 @@ func (s *session) run(events <-chan *hub.Event, closed <-chan struct{}, ping, ch
 			if s.online {
 				s.markOnline()
 			}
+			// who was followed or unfollowed meanwhile
+			if s.now != nil {
+				s.following = followedBy(s.user)
+				if s.sendPresence() != nil {
+					return
+				}
+			}
 		case <-closed:
 			return
 		}
 	}
 }
 
+// sendPresence sends the followed users that are online, unless they are the ones sent last
+func (s *session) sendPresence() error {
+	message := presenceMessage(s.following, s.now)
+	if message == s.sent {
+		return nil
+	}
+	s.sent = message
+	return s.send(message)
+}
+
 func (s *session) markOnline() {
-	if err := markOnline(s.user); err != nil {
+	if err := markOnline(s.user, s.device); err != nil {
 		log.Errorf("stream: online %d: %s", s.user, err)
 	}
 }
@@ -161,7 +193,11 @@ func chooseProtocol(config *websocket.Config, _ *http.Request) error {
 // The access token goes in the Authorization header, in the access_token parameter or, from a
 // browser, as the subprotocol "access_token.<token>" offered together with "nerdz" (Protocol).
 // A client that offers "nerdz.online" (OnlineProtocol) too keeps its user online while connected;
-// one that offers "nerdz.read" (ReadProtocol) gets the read events too.
+// one that offers "nerdz.read" (ReadProtocol) gets the read events too. With "nerdz.online",
+// "nerdz.mobile" or "nerdz.desktop" says the device the user is online with. A client that offers
+// "nerdz.presence" (PresenceProtocol) gets the followed users that are online, with their devices,
+// at the start and whenever they change:
+// {"data": {"type": "presence", "online": [{"id": 1, "devices": ["mobile"]}]}}.
 //
 //	Produces:
 //	- application/json
@@ -181,7 +217,10 @@ func Notifications() echo.HandlerFunc {
 			user:   accessData.UserData.(uint64),
 			token:  accessData.AccessToken,
 			online: offers(c.Request(), OnlineProtocol),
+			device: deviceOf(c.Request()),
 			read:   offers(c.Request(), ReadProtocol),
+
+			presence: offers(c.Request(), PresenceProtocol),
 		}
 
 		websocket.Server{Handshake: chooseProtocol, Handler: websocket.Handler(func(ws *websocket.Conn) {

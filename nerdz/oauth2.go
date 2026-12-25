@@ -201,7 +201,7 @@ func (s *OAuth2Storage) SaveAccess(accessData *osin.AccessData) error {
 		newRefreshToken.Token = accessData.RefreshToken
 		if err := tx.Create(&newRefreshToken); err != nil {
 			if rollbackErr := tx.Rollback(); rollbackErr != nil {
-				return fmt.Errorf("SaveAccess(CreateRefreshToken): %s, Rollback: %s", err, rollbackErr)
+				return fmt.Errorf("SaveAccess(CreateRefreshToken): %w, Rollback: %w", err, rollbackErr)
 			}
 			return err
 		}
@@ -214,7 +214,7 @@ func (s *OAuth2Storage) SaveAccess(accessData *osin.AccessData) error {
 
 	if err := tx.Create(oauthAccessData); err != nil {
 		if rollbackErr := tx.Rollback(); rollbackErr != nil {
-			return fmt.Errorf("SaveAccess(CreateAccessData): %s, Rollback: %s", err, rollbackErr)
+			return fmt.Errorf("SaveAccess(CreateAccessData): %w, Rollback: %w", err, rollbackErr)
 		}
 		return err
 	}

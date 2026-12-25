@@ -59,6 +59,9 @@ func (user *User) SearchUsers(q string, n int) []*User {
 			ret = append(ret, other)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Errorf("SearchUsers: %s", err)
+	}
 	return ret
 }
 
@@ -87,6 +90,9 @@ func (user *User) SearchProjects(q string, n int) []*Project {
 		if project, err := NewProject(id); err == nil && user.CanSee(project) {
 			ret = append(ret, project)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Errorf("SearchProjects: %s", err)
 	}
 	return ret
 }

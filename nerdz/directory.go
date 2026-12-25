@@ -20,6 +20,8 @@ package nerdz
 import (
 	"database/sql"
 	"time"
+
+	"github.com/labstack/gommon/log"
 )
 
 // TrendTO is a hashtag of the trends: Posts is how many posts have it (popular trends), Time
@@ -141,6 +143,9 @@ func directoryIDs(query string, args ...interface{}) []uint64 {
 		if rows.Scan(&id) == nil {
 			ids = append(ids, id)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Errorf("directoryIDs: %s", err)
 	}
 	return ids
 }

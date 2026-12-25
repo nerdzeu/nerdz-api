@@ -29,6 +29,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/labstack/gommon/log"
 	"github.com/lib/pq"
 	"github.com/nerdzeu/nerdz-api/utils"
 )
@@ -149,6 +150,9 @@ func Timezones() []string {
 		if rows.Scan(&z) == nil {
 			zones = append(zones, z)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Errorf("Timezones: %s", err)
 	}
 	return zones
 }

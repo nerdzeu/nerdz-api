@@ -1,1 +1,42 @@
 version: "2"
+linters:
+  # on top of the standard ones: errcheck, govet, ineffassign, staticcheck, unused
+  enable:
+    - bodyclose
+    - durationcheck
+    - errorlint
+    - gocognit
+    - gocyclo
+    - gosec
+    - nilerr
+    - rowserrcheck
+    - unconvert
+    - unparam
+    - wastedassign
+  settings:
+    gocognit:
+      min-complexity: 20
+    gocyclo:
+      min-complexity: 15
+    gosec:
+      excludes:
+        - G115 # integer conversions: the ids are bigint in the database, uint64 here
+        - G304 # the paths of the files are in the configuration
+        - G703 # the same, found by taint analysis
+        - G706 # the log of the path of the configuration
+  exclusions:
+    rules:
+      # Too complex already when the limit was added (2026-12): simplify them and shorten this
+      # list, never add to it.
+      - linters: [gocognit, gocyclo]
+        text: "func `(\\(\\*Hub\\)\\.Start|postlistQueryBuilder|initConfiguration|\\(\\*User\\)\\.(Notifications|setPreview|reported|matchedComments|Vote|Add)|\\(\\*SettingsUpdate\\)\\.validate|Authorize|SetComment|SetPm|sf|authorization|setPostlist|\\(\\*session\\)\\.run)`"
+      # Gravatar wants the md5 of the email
+      - linters: [gosec]
+        path: utils/webservices\.go
+        text: "G401|G501"
+      # the names of the table and of the columns are constants, the values are parameters
+      - linters: [gosec]
+        path: nerdz/settings\.go
+        text: G202
+      - linters: [gosec, unparam, gocognit, gocyclo]
+        path: _test\.go

@@ -7,7 +7,7 @@ require (
 	github.com/labstack/echo/v4 v4.16.6
 	github.com/labstack/gommon v0.5.0
 	github.com/lib/pq v1.12.3
-	github.com/openshift/osin v1.0.1
+	github.com/openshift/osin v1.0.2-0.20220317075346-0f4d38c6e53f
 	github.com/rs/cors v1.11.1
 	github.com/yuin/goldmark v1.8.8
 	golang.org/x/net v0.65.0

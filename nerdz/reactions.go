@@ -160,6 +160,9 @@ func reactionCounts(table, key string, id, user uint64) []*ReactionCountTO {
 		r.URL, r.Still = reactionFiles(media)
 		ret = append(ret, &r)
 	}
+	if err := rows.Err(); err != nil {
+		log.Errorf("reactionCounts(%s, %d): %s", table, id, err)
+	}
 	return ret
 }
 

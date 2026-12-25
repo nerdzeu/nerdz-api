@@ -18,9 +18,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 package router
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -52,7 +52,7 @@ func websocketToken(r *http.Request) string {
 // It checks the access_token in the Authorization header, in the Sec-WebSocket-Protocol header
 // (websocketToken) or in the access_token query parameter.
 // On success sets "me" = *User (current logged user) and "accessData" = current access data
-// into the context. Sets even the scopes variable, the sorted slice of scopes in accessData
+// into the context. Sets even the scopes variable, the slice of scopes (nerdz.FullScopes) in accessData
 func authorization() echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return echo.HandlerFunc(func(c echo.Context) error {
@@ -79,6 +79,10 @@ func authorization() echo.MiddlewareFunc {
 			}
 
 			accessData, err := (&nerdz.OAuth2Storage{}).LoadAccess(accessToken)
+			if errors.Is(err, nerdz.ErrOAuth2Storage) {
+				// the token may be valid: a client that reads 401 renews it, or logs out
+				return c.String(http.StatusInternalServerError, "can't check the access token")
+			}
 			if err != nil {
 				return c.String(http.StatusUnauthorized, err.Error())
 			}
@@ -92,27 +96,7 @@ func authorization() echo.MiddlewareFunc {
 
 			// store the Access Data into the context
 			c.Set("accessData", accessData)
-			scopes := strings.Split(accessData.Scope, " ")
-			sort.Strings(scopes)
-
-			// store the sorted Scopes using the full format
-			// eg: if accepted scope is profile:read,write
-			// save 2 entries: profile:read and profile:write
-			// each saved scope is always in the format <name>:<read|,write>
-			var fullScopes []string
-			for _, s := range scopes {
-				//parts[0] = <scope>, parts[1] = <rw>
-				parts := strings.Split(s, ":")
-				if len(parts) != 2 {
-					// not a scope (an empty scope string, or a malformed one): it grants nothing
-					continue
-				}
-				rw := strings.Split(parts[1], ",")
-				for _, perm := range rw {
-					fullScopes = append(fullScopes, parts[0]+":"+perm)
-				}
-			}
-			c.Set("scopes", fullScopes)
+			c.Set("scopes", nerdz.FullScopes(accessData.Scope))
 
 			// let next handler handle the context
 			return next(c)

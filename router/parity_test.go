@@ -21,7 +21,7 @@ func tokenFor(t *testing.T, user uint64) string {
 	var id uint64
 	if err := nerdz.Db().DB().QueryRow(`INSERT INTO oauth2_access (client_id, access_token, created_at,
 		expires_in, redirect_uri, scope, user_id) VALUES (1, $1, $2, 3600, 'http://localhost/', 'base:read,write', $3)
-		RETURNING id`, token, time.Now().UTC(), user).Scan(&id); err != nil {
+		RETURNING id`, nerdz.HashToken(token), time.Now().UTC(), user).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _, _ = nerdz.Db().DB().Exec(`DELETE FROM oauth2_access WHERE id = $1`, id) })
@@ -407,7 +407,7 @@ func TestProjectAdministration(t *testing.T) {
 
 	// an invisible project is only for the owner and the members
 	check(t, PUTRequest(endpoint, admin, `{"visible": false}`), http.StatusOK, &p)
-	check(t, GETRequest(endpoint, mitchell), http.StatusUnauthorized, nil)
+	check(t, GETRequest(endpoint, mitchell), http.StatusForbidden, nil)
 	var projects []projectData
 	listed := func(token string) bool {
 		check(t, GETRequest("/v1/search/projects?order=newest&n=50", token), http.StatusOK, &projects)
@@ -422,7 +422,7 @@ func TestProjectAdministration(t *testing.T) {
 		t.Fatal("the invisible project is listed to a user that can't see it, or not to its owner")
 	}
 
-	check(t, DELETERequest(endpoint, mitchell), http.StatusUnauthorized, nil) // can't see it
+	check(t, DELETERequest(endpoint, mitchell), http.StatusForbidden, nil) // can't see it
 	check(t, PUTRequest(endpoint, admin, `{"visible": true}`), http.StatusOK, &p)
 	check(t, DELETERequest(endpoint, mitchell), http.StatusForbidden, nil)
 	check(t, DELETERequest(endpoint, admin), http.StatusOK, nil)

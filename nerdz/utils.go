@@ -18,27 +18,63 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 package nerdz
 
 import (
+	"github.com/labstack/gommon/log"
 	"github.com/nerdzeu/nerdz-api/utils"
 )
 
 // Users returns a slice of pointer to User, fetched from its Ids
 func Users(ids []uint64) []*User {
-	var users []*User
-	for _, elem := range ids {
-		user, _ := NewUser(elem)
-		users = append(users, user)
+	if len(ids) == 0 {
+		return nil
 	}
-	return users
+	var users []User
+	var profiles []Profile
+	if err := Db().Model(User{}).Where("counter IN (?)", ids).Scan(&users); err != nil {
+		log.Errorf("Users: %s", err)
+		return nil
+	}
+	if err := Db().Model(Profile{}).Where("counter IN (?)", ids).Scan(&profiles); err != nil {
+		log.Errorf("Users: profiles: %s", err)
+		return nil
+	}
+	byID := make(map[uint64]*User, len(users))
+	for i := range users {
+		byID[users[i].Counter] = &users[i]
+	}
+	for _, profile := range profiles {
+		if user, ok := byID[profile.Counter]; ok {
+			user.Profile = profile
+		}
+	}
+	return inOrder(ids, byID)
 }
 
 // Projects returns a slice of pointer to Project, fetched from its Ids
 func Projects(ids []uint64) []*Project {
-	var projects []*Project
-	for _, elem := range ids {
-		project, _ := NewProject(elem)
-		projects = append(projects, project)
+	if len(ids) == 0 {
+		return nil
 	}
-	return projects
+	var projects []Project
+	if err := Db().Model(Project{}).Where("counter IN (?)", ids).Scan(&projects); err != nil {
+		log.Errorf("Projects: %s", err)
+		return nil
+	}
+	byID := make(map[uint64]*Project, len(projects))
+	for i := range projects {
+		byID[projects[i].Counter] = &projects[i]
+	}
+	return inOrder(ids, byID)
+}
+
+// inOrder returns the boards of ids, in their order, without the ones that do not exist
+func inOrder[T any](ids []uint64, byID map[uint64]*T) []*T {
+	boards := make([]*T, 0, len(ids))
+	for _, id := range ids {
+		if board, ok := byID[id]; ok {
+			boards = append(boards, board)
+		}
+	}
+	return boards
 }
 
 // Infos returns a slice of pointer to Info

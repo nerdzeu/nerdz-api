@@ -21,6 +21,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -76,7 +77,10 @@ func Authorize() echo.HandlerFunc {
 		defer resp.Close()
 
 		if ar := oauth.HandleAuthorizeRequest(resp, c.Request()); ar != nil {
-			if c.QueryParam("authorized") == "" || c.QueryParam("authorized_code") == "" {
+			if err := checkScope(ar); err != nil {
+				// the client gets the error at its redirect_uri, like the ones of osin
+				resp.SetErrorState(osin.E_INVALID_SCOPE, err.Error(), ar.State)
+			} else if c.QueryParam("authorized") == "" || c.QueryParam("authorized_code") == "" {
 				// The user approves the request on the website, that sends it back here with
 				// the authorized and authorized_code parameters
 				params := url.Values{}
@@ -135,6 +139,15 @@ func Authorize() echo.HandlerFunc {
 	}
 }
 
+// checkScope returns an error when the client asks for a scope it was not registered with
+func checkScope(ar *osin.AuthorizeRequest) error {
+	client, ok := ar.Client.(*nerdz.OAuth2Client)
+	if !ok {
+		return errors.New("unknown client")
+	}
+	return client.AllowsScope(ar.Scope)
+}
+
 // Token is the action of Get /oauth2/token
 func Token() echo.HandlerFunc {
 	return func(c echo.Context) error {
@@ -155,11 +168,16 @@ func Token() echo.HandlerFunc {
 			oauth.FinishAccessRequest(resp, c.Request(), ar)
 		}
 
-		if resp.IsError && resp.InternalError != nil {
+		// the other errors are the client's: osin answers with the ones of OAuth2 (RFC 6749, 5.2)
+		if resp.IsError && (resp.ErrorId == osin.E_SERVER_ERROR || errors.Is(resp.InternalError, nerdz.ErrOAuth2Storage)) {
+			message := "internal server error"
+			if resp.InternalError != nil {
+				message = resp.InternalError.Error()
+			}
 			return c.JSON(http.StatusInternalServerError, &rest.Response{
 				HumanMessage: "Internal Server error",
-				Message:      resp.InternalError.Error(),
-				Status:       http.StatusBadRequest,
+				Message:      message,
+				Status:       http.StatusInternalServerError,
 				Success:      false,
 			})
 		}

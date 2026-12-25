@@ -23,7 +23,7 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -124,42 +124,46 @@ func SelectFields(in interface{}, c echo.Context) error {
 // IsGranted returns true if the c.Get("scopes") slice contains the scope or
 // there's a compatible scope into the slice
 func IsGranted(scope string, c echo.Context) bool {
-	parts := strings.Split(scope, ":")
-	switch parts[0] {
-	case "profile_messages", "project_messages":
-		return IsGranted("messages:"+parts[1], c)
-
-	case "profile_comments":
-		return IsGranted("profile_messages:"+parts[1], c)
-
-	case "project_comments":
-		return IsGranted("project_messages:"+parts[1], c)
-	}
-
-	scopes := c.Get("scopes").([]string)
-	i := sort.SearchStrings(scopes, scope)
-	if i < len(scopes) && scopes[i] == scope {
-		return true
-	}
-
-	scope = "base:" + parts[1]
-	i = sort.SearchStrings(scopes, scope)
-	return i < len(scopes) && scopes[i] == scope
+	return nerdz.Grants(c.Get("scopes").([]string), scope)
 }
 
 // InvalidScopeResponse prints a JSON response and returns a error
 // asserting that the required scope is missing from the accepted scopes
 func InvalidScopeResponse(requiredScope string, c echo.Context) error {
 	message := "Required scope (" + requiredScope + ") is missing"
-	if err := c.JSON(http.StatusUnauthorized, &Response{
+	if err := c.JSON(http.StatusForbidden, &Response{
 		HumanMessage: message,
 		Message:      message,
-		Status:       http.StatusBadRequest,
+		Status:       http.StatusForbidden,
 		Success:      false,
 	}); err != nil {
 		log.Errorf("Error while writing response: %s", err.Error())
 	}
 	return errors.New(message)
+}
+
+// maxPage is the most elements of a page (Page)
+const maxPage = 100
+
+// Page returns the page of the list that the request asks for: at most n (100) elements after the
+// first offset. Without n in the request it is the whole list.
+func Page[T any](c echo.Context, list []T) []T {
+	n, err := strconv.Atoi(c.QueryParam("n"))
+	if err != nil || n <= 0 {
+		return list
+	}
+	offset, _ := strconv.Atoi(c.QueryParam("offset"))
+	offset = min(max(offset, 0), len(list))
+	return list[offset:min(offset+min(n, maxPage), len(list))]
+}
+
+// UsersPage returns the infos of the users of the Page of ids. Asked in pages, they are in the
+// order of their ids, that doesn't change from a page to the next.
+func UsersPage(c echo.Context, ids []uint64) []*UserInfo {
+	if c.QueryParam("n") != "" {
+		slices.Sort(ids)
+	}
+	return GetUsersInfo(nerdz.Users(Page(c, ids)))
 }
 
 // ErrZeroID is the error of the id 0: no row has it, and igor ignores the empty fields of a
@@ -253,10 +257,10 @@ func findUser(userID string, c echo.Context, mustSee bool) (*nerdz.User, error) 
 	me := c.Get("me").(*nerdz.User)
 	if mustSee && !me.CanSee(user) {
 		message := "You can't see the required profile"
-		if err = c.JSON(http.StatusUnauthorized, &Response{
+		if err = c.JSON(http.StatusForbidden, &Response{
 			HumanMessage: message,
 			Message:      message,
-			Status:       http.StatusUnauthorized,
+			Status:       http.StatusForbidden,
 			Success:      false,
 		}); err != nil {
 			log.Errorf("Error while writing response: %s", err.Error())
@@ -300,10 +304,10 @@ func Project(projectID string, c echo.Context) (*nerdz.Project, error) {
 	me := c.Get("me").(*nerdz.User)
 	if !me.CanSee(project) {
 		message := "You can't see the required project"
-		if err := c.JSON(http.StatusUnauthorized, &Response{
+		if err := c.JSON(http.StatusForbidden, &Response{
 			HumanMessage: message,
 			Message:      message,
-			Status:       http.StatusUnauthorized,
+			Status:       http.StatusForbidden,
 			Success:      false,
 		}); err != nil {
 			log.Errorf("Error while writing response: %s", err.Error())

@@ -57,6 +57,7 @@ cat <<JSON
     "DbHost": "$PGHOST",
     "DbPort": $PGPORT,
     "DbSSLMode": "disable",
+    "DbMaxConnections": 1,
     "NERDZPath": "$nerdz_path/",
     "NERDZHost": "www.nerdz.eu",
     "EnableLog": false,

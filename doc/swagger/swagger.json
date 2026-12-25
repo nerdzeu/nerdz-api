@@ -96,6 +96,24 @@
                 ],
                 "summary": "Shows the blacklist information for the current user",
                 "operationId": "getMeBlacklist",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "N",
+                        "description": "n is the most elements to return, up to 100, in the order of their ids. Without it, the\nwhole list.",
+                        "name": "n",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "Offset",
+                        "description": "offset is how many elements to skip, with n: a page shorter than n is the last",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "default": {
                         "$ref": "#/responses/MeBlacklist"
@@ -162,6 +180,24 @@
                 ],
                 "summary": "Shows the blacklisting information for the current user",
                 "operationId": "getMeBlacklisting",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "N",
+                        "description": "n is the most elements to return, up to 100, in the order of their ids. Without it, the\nwhole list.",
+                        "name": "n",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "Offset",
+                        "description": "offset is how many elements to skip, with n: a page shorter than n is the last",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "default": {
                         "$ref": "#/responses/MeBlacklisting"
@@ -189,6 +225,24 @@
                 ],
                 "summary": "Shows the followers information for the specified user",
                 "operationId": "GetMeFollowers",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "N",
+                        "description": "n is the most elements to return, up to 100, in the order of their ids. Without it, the\nwhole list.",
+                        "name": "n",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "Offset",
+                        "description": "offset is how many elements to skip, with n: a page shorter than n is the last",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "default": {
                         "$ref": "#/responses/MeFollowers"
@@ -216,6 +270,24 @@
                 ],
                 "summary": "Shows the following information for the specified user",
                 "operationId": "GetMeProjectFollowing",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "N",
+                        "description": "n is the most elements to return, up to 100, in the order of their ids. Without it, the\nwhole list.",
+                        "name": "n",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "Offset",
+                        "description": "offset is how many elements to skip, with n: a page shorter than n is the last",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "default": {
                         "$ref": "#/responses/MeFollowingProjects"
@@ -279,6 +351,24 @@
                 ],
                 "summary": "Shows the following information for the specified user",
                 "operationId": "GetMeFollowing",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "N",
+                        "description": "n is the most elements to return, up to 100, in the order of their ids. Without it, the\nwhole list.",
+                        "name": "n",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "Offset",
+                        "description": "offset is how many elements to skip, with n: a page shorter than n is the last",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "default": {
                         "$ref": "#/responses/MeFollowingUsers"
@@ -376,6 +466,24 @@
                 ],
                 "summary": "Shows the friends information for the specified user",
                 "operationId": "GetMeFriends",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "N",
+                        "description": "n is the most elements to return, up to 100, in the order of their ids. Without it, the\nwhole list.",
+                        "name": "n",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "Offset",
+                        "description": "offset is how many elements to skip, with n: a page shorter than n is the last",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "default": {
                         "$ref": "#/responses/MeFriends"
@@ -1655,6 +1763,24 @@
                 ],
                 "summary": "Shows the whitelist information for the current user",
                 "operationId": "getMeWhitelist",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "N",
+                        "description": "n is the most elements to return, up to 100, in the order of their ids. Without it, the\nwhole list.",
+                        "name": "n",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "Offset",
+                        "description": "offset is how many elements to skip, with n: a page shorter than n is the last",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "default": {
                         "$ref": "#/responses/MeWhitelist"
@@ -1718,6 +1844,24 @@
                 ],
                 "summary": "Shows the whitelisting information for the current user",
                 "operationId": "getMeWhitelisted",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "N",
+                        "description": "n is the most elements to return, up to 100, in the order of their ids. Without it, the\nwhole list.",
+                        "name": "n",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "Offset",
+                        "description": "offset is how many elements to skip, with n: a page shorter than n is the last",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "default": {
                         "$ref": "#/responses/MeWhitelisting"
@@ -1791,6 +1935,22 @@
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "N",
+                        "description": "n is the most elements to return, up to 100, in the order of their ids. Without it, the\nwhole list.",
+                        "name": "n",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "Offset",
+                        "description": "offset is how many elements to skip, with n: a page shorter than n is the last",
+                        "name": "offset",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -1829,6 +1989,22 @@
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "N",
+                        "description": "n is the most elements to return, up to 100, in the order of their ids. Without it, the\nwhole list.",
+                        "name": "n",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "Offset",
+                        "description": "offset is how many elements to skip, with n: a page shorter than n is the last",
+                        "name": "offset",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -3116,6 +3292,22 @@
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "N",
+                        "description": "n is the most elements to return, up to 100, in the order of their ids. Without it, the\nwhole list.",
+                        "name": "n",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "Offset",
+                        "description": "offset is how many elements to skip, with n: a page shorter than n is the last",
+                        "name": "offset",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -3153,6 +3345,22 @@
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "N",
+                        "description": "n is the most elements to return, up to 100, in the order of their ids. Without it, the\nwhole list.",
+                        "name": "n",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "Offset",
+                        "description": "offset is how many elements to skip, with n: a page shorter than n is the last",
+                        "name": "offset",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -3191,6 +3399,22 @@
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "N",
+                        "description": "n is the most elements to return, up to 100, in the order of their ids. Without it, the\nwhole list.",
+                        "name": "n",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "Offset",
+                        "description": "offset is how many elements to skip, with n: a page shorter than n is the last",
+                        "name": "offset",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -3229,6 +3453,22 @@
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "N",
+                        "description": "n is the most elements to return, up to 100, in the order of their ids. Without it, the\nwhole list.",
+                        "name": "n",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "Offset",
+                        "description": "offset is how many elements to skip, with n: a page shorter than n is the last",
+                        "name": "offset",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -3267,6 +3507,22 @@
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "N",
+                        "description": "n is the most elements to return, up to 100, in the order of their ids. Without it, the\nwhole list.",
+                        "name": "n",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "Offset",
+                        "description": "offset is how many elements to skip, with n: a page shorter than n is the last",
+                        "name": "offset",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -3305,6 +3561,22 @@
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "N",
+                        "description": "n is the most elements to return, up to 100, in the order of their ids. Without it, the\nwhole list.",
+                        "name": "n",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "Offset",
+                        "description": "offset is how many elements to skip, with n: a page shorter than n is the last",
+                        "name": "offset",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -4525,6 +4797,22 @@
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "N",
+                        "description": "n is the most elements to return, up to 100, in the order of their ids. Without it, the\nwhole list.",
+                        "name": "n",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "Offset",
+                        "description": "offset is how many elements to skip, with n: a page shorter than n is the last",
+                        "name": "offset",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -4562,6 +4850,22 @@
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "N",
+                        "description": "n is the most elements to return, up to 100, in the order of their ids. Without it, the\nwhole list.",
+                        "name": "n",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "Offset",
+                        "description": "offset is how many elements to skip, with n: a page shorter than n is the last",
+                        "name": "offset",
+                        "in": "query"
                     }
                 ],
                 "responses": {

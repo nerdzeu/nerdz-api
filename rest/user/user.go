@@ -18,8 +18,10 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 package user
 
 import (
+	"cmp"
 	"errors"
 	"net/http"
+	"slices"
 
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/gommon/log"
@@ -611,8 +613,7 @@ func Friends() echo.HandlerFunc {
 		if !rest.IsGranted("profile:read", c) {
 			return rest.InvalidScopeResponse("profile:read", c)
 		}
-		friends := c.Get("other").(*nerdz.User).Friends()
-		return rest.SelectFields(rest.GetUsersInfo(friends), c)
+		return rest.SelectFields(rest.UsersPage(c, c.Get("other").(*nerdz.User).NumericFriends()), c)
 	}
 }
 
@@ -638,8 +639,7 @@ func Followers() echo.HandlerFunc {
 		if !rest.IsGranted("profile:read", c) {
 			return rest.InvalidScopeResponse("profile:read", c)
 		}
-		followers := c.Get("other").(*nerdz.User).Followers()
-		return rest.SelectFields(rest.GetUsersInfo(followers), c)
+		return rest.SelectFields(rest.UsersPage(c, c.Get("other").(*nerdz.User).NumericFollowers()), c)
 	}
 }
 
@@ -665,8 +665,7 @@ func UserFollowing() echo.HandlerFunc {
 		if !rest.IsGranted("profile:read", c) {
 			return rest.InvalidScopeResponse("profile:read", c)
 		}
-		following := c.Get("other").(*nerdz.User).UserFollowing()
-		return rest.SelectFields(rest.GetUsersInfo(following), c)
+		return rest.SelectFields(rest.UsersPage(c, c.Get("other").(*nerdz.User).NumericUserFollowing()), c)
 	}
 }
 
@@ -699,7 +698,10 @@ func ProjectFollowing() echo.HandlerFunc {
 				following = append(following, project)
 			}
 		}
-		return rest.SelectFields(rest.GetProjectsInfo(following), c)
+		if c.QueryParam("n") != "" {
+			slices.SortFunc(following, func(a, b *nerdz.Project) int { return cmp.Compare(a.ID(), b.ID()) })
+		}
+		return rest.SelectFields(rest.GetProjectsInfo(rest.Page(c, following)), c)
 	}
 }
 
@@ -725,8 +727,7 @@ func Whitelist() echo.HandlerFunc {
 		if !rest.IsGranted("profile:read", c) {
 			return rest.InvalidScopeResponse("profile:read", c)
 		}
-		whitelist := c.Get("other").(*nerdz.User).Whitelist()
-		return rest.SelectFields(rest.GetUsersInfo(whitelist), c)
+		return rest.SelectFields(rest.UsersPage(c, c.Get("other").(*nerdz.User).NumericWhitelist()), c)
 	}
 }
 
@@ -752,8 +753,7 @@ func Whitelisting() echo.HandlerFunc {
 		if !rest.IsGranted("profile:read", c) {
 			return rest.InvalidScopeResponse("profile:read", c)
 		}
-		whitelisting := c.Get("other").(*nerdz.User).Whitelisting()
-		return rest.SelectFields(rest.GetUsersInfo(whitelisting), c)
+		return rest.SelectFields(rest.UsersPage(c, c.Get("other").(*nerdz.User).NumericWhitelisting()), c)
 	}
 }
 
@@ -779,8 +779,7 @@ func Blacklist() echo.HandlerFunc {
 		if !rest.IsGranted("profile:read", c) {
 			return rest.InvalidScopeResponse("profile:read", c)
 		}
-		blacklist := c.Get("other").(*nerdz.User).Blacklist()
-		return rest.SelectFields(rest.GetUsersInfo(blacklist), c)
+		return rest.SelectFields(rest.UsersPage(c, c.Get("other").(*nerdz.User).NumericBlacklist()), c)
 	}
 }
 
@@ -806,8 +805,7 @@ func Blacklisting() echo.HandlerFunc {
 		if !rest.IsGranted("profile:read", c) {
 			return rest.InvalidScopeResponse("profile:read", c)
 		}
-		blacklisting := c.Get("other").(*nerdz.User).Blacklisting()
-		return rest.SelectFields(rest.GetUsersInfo(blacklisting), c)
+		return rest.SelectFields(rest.UsersPage(c, c.Get("other").(*nerdz.User).NumericBlacklisting()), c)
 	}
 }
 

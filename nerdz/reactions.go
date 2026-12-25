@@ -168,29 +168,48 @@ func reactionCounts(table, key string, id, user uint64) []*ReactionCountTO {
 
 const reactionColumns = `r."from", r."to", i.name, r."time"`
 
-// scanReaction reads reactionColumns: a reaction to the message whose key column is id
-func scanReaction(row interface{ Scan(...interface{}) error }, key string, id uint64) (*ReactionTO, error) {
-	var r ReactionTO
-	var from, to uint64
-	if err := row.Scan(&from, &to, &r.Reaction, &r.Time); err != nil {
+// queryReactions returns the reactions to the message whose key column is id, from a query that
+// selects reactionColumns
+func queryReactions(key string, id uint64, query string, args ...any) ([]*ReactionTO, error) {
+	rows, err := Db().DB().Query(query, args...)
+	if err != nil {
 		return nil, err
 	}
-	switch key {
-	case "hpid":
-		r.Hpid = id
-	case "hcid":
-		r.Hcid = id
-	default:
-		r.Pmid = id
+	defer func() { _ = rows.Close() }()
+	ret := []*ReactionTO{}
+	var ids []uint64 // from and to of each reaction
+	for rows.Next() {
+		var r ReactionTO
+		var from, to uint64
+		if err := rows.Scan(&from, &to, &r.Reaction, &r.Time); err != nil {
+			return nil, err
+		}
+		switch key {
+		case "hpid":
+			r.Hpid = id
+		case "hcid":
+			r.Hcid = id
+		default:
+			r.Pmid = id
+		}
+		r.Timestamp = r.Time.Unix()
+		ret = append(ret, &r)
+		ids = append(ids, from, to)
 	}
-	r.Timestamp = r.Time.Unix()
-	if u, err := NewUser(from); err == nil {
-		r.FromInfo = u.Info().GetTO()
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
-	if u, err := NewUser(to); err == nil {
-		r.ToInfo = u.Info().GetTO()
+	// the users after the rows, as in matchedComments
+	infos := make(map[uint64]*InfoTO)
+	for _, u := range Users(ids) {
+		if _, ok := infos[u.ID()]; !ok {
+			infos[u.ID()] = u.Info().GetTO()
+		}
 	}
-	return &r, nil
+	for i, r := range ret {
+		r.FromInfo, r.ToInfo = infos[ids[2*i]], infos[ids[2*i+1]]
+	}
+	return ret, nil
 }
 
 // Reactions returns who reacted to the message, and with what, the first before
@@ -199,21 +218,8 @@ func Reactions(message interface{}) ([]*ReactionTO, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := Db().DB().Query(`SELECT `+reactionColumns+` FROM `+table+` r
+	return queryReactions(key, id, `SELECT `+reactionColumns+` FROM `+table+` r
 		JOIN reaction_images i ON i.id = r.reaction WHERE r.`+key+` = $1 ORDER BY r.counter`, id)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-	ret := []*ReactionTO{}
-	for rows.Next() {
-		r, err := scanReaction(rows, key, id)
-		if err != nil {
-			return nil, err
-		}
-		ret = append(ret, r)
-	}
-	return ret, rows.Err()
 }
 
 // React adds the reaction called name of the user to the message: a user can add more than one,
@@ -236,9 +242,16 @@ func (user *User) React(message interface{}, name string) (*ReactionTO, error) {
 		ON CONFLICT DO NOTHING`, id, user.ID(), image); err != nil {
 		return nil, reactionError(err)
 	}
-	return scanReaction(Db().DB().QueryRow(`SELECT `+reactionColumns+` FROM `+table+` r
+	reactions, err := queryReactions(key, id, `SELECT `+reactionColumns+` FROM `+table+` r
 		JOIN reaction_images i ON i.id = r.reaction
-		WHERE r.`+key+` = $1 AND r."from" = $2 AND r.reaction = $3`, id, user.ID(), image), key, id)
+		WHERE r.`+key+` = $1 AND r."from" = $2 AND r.reaction = $3`, id, user.ID(), image)
+	if err != nil {
+		return nil, err
+	}
+	if len(reactions) == 0 {
+		return nil, sql.ErrNoRows // removed meanwhile
+	}
+	return reactions[0], nil
 }
 
 // reactionError turns what the trigger raises into an ErrReactionRefused the user can read

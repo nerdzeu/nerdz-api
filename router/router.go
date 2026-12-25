@@ -18,6 +18,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 package router
 
 import (
+	"net/http"
 	"strconv"
 
 	"github.com/labstack/echo/v4"
@@ -72,6 +73,10 @@ func Init(enableLog bool) *echo.Echo {
 	}
 	authConfig.AllowGetAccessRequest = false
 	authConfig.AllowClientSecretInParams = true
+	authConfig.ErrorStatusCode = http.StatusBadRequest
+	// OAuth2Storage.SaveAccess removes them, one renewal later: a client that didn't receive the
+	// new tokens can use the old ones again
+	authConfig.RetainTokenAfterRefresh = true
 
 	// Create the storage for osin (where to save oauth infos)
 	var authStorage nerdz.OAuth2Storage

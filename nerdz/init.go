@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"time"
 
 	"github.com/galeone/igor"
 )
@@ -57,6 +58,12 @@ func init() {
 	if db, err = igor.Connect(connectionString); err != nil {
 		panic(fmt.Sprintf("Got error when connect database: '%v'\n", err))
 	}
+	// A request waits for a connection when they are all in use, so a query must not start while
+	// the rows of another one, or a transaction, are open: enough of them at once would wait for
+	// each other forever. The tests run with one connection (ci/testdb.sh), where it hangs at once.
+	db.DB().SetMaxOpenConns(Configuration.DbMaxConnections)
+	db.DB().SetMaxIdleConns(Configuration.DbMaxConnections)
+	db.DB().SetConnMaxIdleTime(5 * time.Minute)
 
 	if Configuration.EnableLog {
 		Db().Log(log.New(os.Stdout, "query-logger: ", log.LUTC))

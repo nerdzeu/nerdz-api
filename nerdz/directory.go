@@ -131,10 +131,12 @@ func (user *User) ProjectsDirectory(o DirectoryOptions) []*Project {
 		ORDER BY `+order+` LIMIT $2 OFFSET $3`, user.ID(), o.N, o.Offset))
 }
 
+// directoryIDs returns the ids that the query selects
 func directoryIDs(query string, args ...interface{}) []uint64 {
 	ids := []uint64{}
 	rows, err := Db().DB().Query(query, args...)
 	if err != nil {
+		log.Errorf("directoryIDs: %s", err)
 		return ids
 	}
 	defer func() { _ = rows.Close() }()

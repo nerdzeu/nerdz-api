@@ -310,7 +310,7 @@ func TestPmVotesAndReactions(t *testing.T) {
 			POSTRequest(path+"/reactions", gaben, `{"reaction": "heart"}`).Code,
 			DELETERequest(path+"/reactions/heart", gaben).Code,
 		} {
-			if code != http.StatusUnauthorized {
+			if code != http.StatusForbidden {
 				t.Fatalf("%s for another user: %d", path, code)
 			}
 		}

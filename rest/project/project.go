@@ -524,8 +524,7 @@ func Members() echo.HandlerFunc {
 		if !rest.IsGranted("projects:read", c) {
 			return rest.InvalidScopeResponse("projects:read", c)
 		}
-		members := c.Get("project").(*nerdz.Project).Members()
-		return rest.SelectFields(rest.GetUsersInfo(members), c)
+		return rest.SelectFields(rest.UsersPage(c, c.Get("project").(*nerdz.Project).NumericMembers()), c)
 	}
 }
 
@@ -551,8 +550,7 @@ func Followers() echo.HandlerFunc {
 		if !rest.IsGranted("projects:read", c) {
 			return rest.InvalidScopeResponse("projects:read", c)
 		}
-		followers := c.Get("project").(*nerdz.Project).Followers()
-		return rest.SelectFields(rest.GetUsersInfo(followers), c)
+		return rest.SelectFields(rest.UsersPage(c, c.Get("project").(*nerdz.Project).NumericFollowers()), c)
 	}
 }
 

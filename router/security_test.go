@@ -198,3 +198,14 @@ func TestPmsOlder(t *testing.T) {
 		t.Errorf("%d messages older than the first", len(pms))
 	}
 }
+
+// A name with a quote is found as it is read and as the API answers it.
+func TestNamesWithQuotes(t *testing.T) {
+	user := newUser(t, "sec_quote")
+	id := sqlID(t, `INSERT INTO groups (name, description, visible, open) VALUES ('sec l&#039;altro', '', TRUE, TRUE) RETURNING counter`)
+	t.Cleanup(func() { _, _ = nerdz.Db().DB().Exec(`DELETE FROM groups WHERE counter = $1`, id) })
+	sqlExec(t, `INSERT INTO groups_owners ("from", "to") VALUES ($1, $2)`, user, id)
+	for _, name := range []string{"sec l'altro", "sec l&#039;altro"} {
+		wantStatus(t, name, GETRequest("/v1/projects/"+url.PathEscape(name), tokenFor(t, user)), http.StatusOK)
+	}
+}

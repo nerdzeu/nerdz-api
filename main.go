@@ -19,7 +19,9 @@ package main
 
 import (
 	"log"
+	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
@@ -44,9 +46,16 @@ func main() {
 	// Initialize routes
 	r := router.Init(nerdz.Configuration.EnableLog)
 	// Enable CORS globally
-	r.Use(echo.WrapMiddleware(cors.New(cors.Options{}).Handler))
+	r.Use(echo.WrapMiddleware(cors.New(cors.Options{
+		AllowedOrigins: []string{"*"},
+		AllowedMethods: []string{http.MethodHead, http.MethodGet, http.MethodPost, http.MethodPut, http.MethodDelete},
+		AllowedHeaders: []string{"Authorization", "Content-Type"},
+	}).Handler))
 	// Recover from panics
 	r.Use(middleware.Recover())
+	// who opens connections and sends nothing does not keep them. No write timeout: the streams last
+	r.Server.ReadHeaderTimeout = 10 * time.Second
+	r.Server.IdleTimeout = 2 * time.Minute
 	// Start the router
 	if err := r.Start(":" + strconv.Itoa(int(nerdz.Configuration.Port))); err != nil {
 		log.Fatal(err)

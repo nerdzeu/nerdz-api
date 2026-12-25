@@ -154,6 +154,11 @@ func (comment *UserPostComment) NumericOwners() []uint64 {
 	return []uint64{comment.From, comment.To}
 }
 
+// NumericEditors returns the ids of the users that can edit the comment: only its author
+func (comment *UserPostComment) NumericEditors() []uint64 {
+	return []uint64{comment.From}
+}
+
 // Owners returns a slice of *User representing the users who own the comment
 func (comment *UserPostComment) Owners() []*User {
 	return Users(comment.NumericOwners())
@@ -166,7 +171,7 @@ func (comment *UserPostComment) Revisions() (modifications []string) {
 }
 
 // RevisionsNumber returns the number of the revisions
-func (comment *UserPostComment) RevisionsNumber() (count uint8) {
+func (comment *UserPostComment) RevisionsNumber() (count uint64) {
 	_ = Db().Model(UserPostCommentRevision{}).Where(&UserPostCommentRevision{Hcid: comment.Hcid}).Count(&count)
 	return
 }

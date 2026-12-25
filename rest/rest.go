@@ -161,14 +161,31 @@ func InvalidScopeResponse(requiredScope string, c echo.Context) error {
 	return errors.New(message)
 }
 
+// ErrZeroID is the error of the id 0: no row has it, and igor ignores the empty fields of a
+// condition, so it would select any row.
+var ErrZeroID = errors.New("0 is not a valid identifier")
+
+// ParseID parses the numeric id param
+func ParseID(param string) (uint64, error) {
+	id, err := strconv.ParseUint(param, 10, 64)
+	if err == nil && id == 0 {
+		err = ErrZeroID
+	}
+	return id, err
+}
+
 // resolveID parses param as a numeric id. If param is not a number it is a name (username
 // or project name, case insensitive) and query, that has a single parameter, returns its id.
 func resolveID(param, query string) (uint64, error) {
 	if id, err := strconv.ParseUint(param, 10, 64); err == nil {
+		if id == 0 {
+			return 0, ErrZeroID
+		}
 		return id, nil
 	}
 	var id uint64
-	if err := nerdz.Db().DB().QueryRow(query, param).Scan(&id); err != nil {
+	// the names are stored escaped
+	if err := nerdz.Db().DB().QueryRow(query, utils.EscapeHTML(param)).Scan(&id); err != nil {
 		return 0, fmt.Errorf("%s not found", param)
 	}
 	return id, nil
@@ -178,6 +195,16 @@ func resolveID(param, query string) (uint64, error) {
 // the User if the "me" (in the context) user is allowed to see it.
 // Otherwise returns an error
 func User(userID string, c echo.Context) (*nerdz.User, error) {
+	return findUser(userID, c, true)
+}
+
+// AnyUser is User without the check that "me" can see the profile: to take out of one's lists a
+// user who blacklisted "me"
+func AnyUser(userID string, c echo.Context) (*nerdz.User, error) {
+	return findUser(userID, c, false)
+}
+
+func findUser(userID string, c echo.Context, mustSee bool) (*nerdz.User, error) {
 	var id uint64
 	var err error
 	if id, err = resolveID(c.Param(userID), `SELECT counter FROM users WHERE lower(username) = lower($1)`); err != nil {
@@ -207,7 +234,7 @@ func User(userID string, c echo.Context) (*nerdz.User, error) {
 	}
 
 	me := c.Get("me").(*nerdz.User)
-	if !me.CanSee(user) {
+	if mustSee && !me.CanSee(user) {
 		message := "You can't see the required profile"
 		if err = c.JSON(http.StatusUnauthorized, &Response{
 			HumanMessage: message,

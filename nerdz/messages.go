@@ -81,10 +81,11 @@ type existingMessage interface {
 	NumericReference() uint64
 	Text() string
 	IsEditable() bool
-	NumericOwners() []uint64
+	NumericOwners() []uint64  // who can delete the message
+	NumericEditors() []uint64 // who can edit it
 	Owners() []*User
 	Revisions() []string
-	RevisionsNumber() uint8
+	RevisionsNumber() uint64
 	VotesCount() int
 	Votes() *[]Vote
 }
@@ -99,14 +100,14 @@ type editingMessage interface {
 type ExistingPost interface {
 	existingMessage
 	Comments(CommentlistOptions) *[]ExistingComment
-	CommentsCount() uint8
+	CommentsCount() uint64
 	NumericBookmarkers() []uint64
 	Bookmarkers() []*User
-	BookmarksCount() uint8
+	BookmarksCount() uint64
 	Bookmarks() *[]Bookmark
 	NumericLurkers() []uint64
 	Lurkers() []*User
-	LurkersCount() uint8
+	LurkersCount() uint64
 	Lurks() *[]Lurk
 	URL() *url.URL
 	IsClosed() bool

@@ -1297,7 +1297,7 @@ func NewUserFollowing() echo.HandlerFunc {
 			return errors.New(errstr)
 		}
 		// Return selected field from the followed User
-		return rest.SelectFields(target.GetTO(me), c)
+		return rest.SelectFields(target.Info().GetTO(), c)
 	}
 }
 
@@ -1323,7 +1323,7 @@ func DeleteUserFollowing() echo.HandlerFunc {
 		}
 		var target *nerdz.User
 		var err error
-		if target, err = rest.User("target", c); err != nil {
+		if target, err = rest.AnyUser("target", c); err != nil {
 			return err
 		}
 
@@ -1394,7 +1394,7 @@ func NewProjectFollowing() echo.HandlerFunc {
 			return errors.New(errstr)
 		}
 		// Return selected field from the followed Project
-		return rest.SelectFields(target.GetTO(me), c)
+		return rest.SelectFields(target.Info().GetTO(), c)
 	}
 }
 
@@ -1491,7 +1491,7 @@ func NewWhitelisted() echo.HandlerFunc {
 			return errors.New(errstr)
 		}
 		// Return selected field from the followed User
-		return rest.SelectFields(target.GetTO(me), c)
+		return rest.SelectFields(target.Info().GetTO(), c)
 	}
 }
 
@@ -1517,7 +1517,7 @@ func DeleteWhitelisted() echo.HandlerFunc {
 		}
 		var target *nerdz.User
 		var err error
-		if target, err = rest.User("target", c); err != nil {
+		if target, err = rest.AnyUser("target", c); err != nil {
 			return err
 		}
 
@@ -1608,7 +1608,7 @@ func NewBlacklisted() echo.HandlerFunc {
 			return errors.New(errstr)
 		}
 		// Return selected field from the followed User
-		return rest.SelectFields(target.GetTO(me), c)
+		return rest.SelectFields(target.Info().GetTO(), c)
 	}
 }
 
@@ -1634,7 +1634,7 @@ func DeleteBlacklisted() echo.HandlerFunc {
 		}
 		var target *nerdz.User
 		var err error
-		if target, err = rest.User("target", c); err != nil {
+		if target, err = rest.AnyUser("target", c); err != nil {
 			return err
 		}
 

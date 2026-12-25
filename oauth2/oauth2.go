@@ -144,19 +144,13 @@ func Token() echo.HandlerFunc {
 		if ar := oauth.HandleAccessRequest(resp, c.Request()); ar != nil {
 			// A client registered with an empty secret is a public client (e.g. a mobile app,
 			// whose secret can't be kept): it is allowed only the authorization code flow
-			// with PKCE, and refreshing its tokens.
+			// with PKCE, and refreshing its tokens. The other grants are disabled (router.Init).
 			public := ar.Client != nil && ar.Client.GetSecret() == ""
 			switch ar.Type {
 			case osin.AUTHORIZATION_CODE:
 				ar.Authorized = !public || (ar.AuthorizeData != nil && ar.AuthorizeData.CodeChallenge != "")
 			case osin.REFRESH_TOKEN:
 				ar.Authorized = true
-			case osin.PASSWORD:
-				if _, err := nerdz.Login(ar.Username, ar.Password); err == nil && !public {
-					ar.Authorized = true
-				}
-			case osin.CLIENT_CREDENTIALS:
-				ar.Authorized = !public
 			}
 			oauth.FinishAccessRequest(resp, c.Request(), ar)
 		}
@@ -171,6 +165,17 @@ func Token() echo.HandlerFunc {
 		}
 
 		return osin.OutputJSON(resp, c.Response(), c.Request())
+	}
+}
+
+// Revoke is the action of POST /oauth2/revoke (RFC 7009), of an app at logout: the access or the
+// refresh token in the parameter token of the body, and the other one of the pair, end.
+func Revoke() echo.HandlerFunc {
+	return func(c echo.Context) error {
+		if err := (&nerdz.OAuth2Storage{}).Revoke(c.Request().PostFormValue("token")); err != nil {
+			return err
+		}
+		return c.NoContent(http.StatusOK)
 	}
 }
 

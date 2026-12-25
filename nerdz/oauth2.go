@@ -255,6 +255,13 @@ func (s *OAuth2Storage) loadAccess(token string, checkExpiration bool) (*osin.Ac
 		return nil, err
 	}
 
+	// here, for the requests, the streams and the refresh of the tokens
+	if banned, err := (&User{Counter: oad.UserID}).Banned(); err != nil {
+		return nil, err
+	} else if banned {
+		return nil, errors.New("this account is banned")
+	}
+
 	ret.AccessToken = token
 	ret.Scope = oad.Scope
 	ret.RedirectUri = oad.RedirectURI
@@ -293,6 +300,20 @@ func (s *OAuth2Storage) LoadRefresh(token string) (*osin.AccessData, error) {
 		return nil, err
 	}
 	return s.loadAccess(pointedAccessData.AccessToken, false)
+}
+
+// Revoke deletes token, an access or a refresh token, and the other one of the pair. A token that
+// does not exist is not an error (RFC 7009).
+func (s *OAuth2Storage) Revoke(token string) error {
+	if token == "" {
+		return nil
+	}
+	_, err := Db().DB().Exec(`WITH pair AS (
+			SELECT a.id, a.refresh_token_id FROM oauth2_access a LEFT JOIN oauth2_refresh r ON r.id = a.refresh_token_id
+			WHERE a.access_token = $1 OR r.token = $1
+		), access AS (DELETE FROM oauth2_access WHERE id IN (SELECT id FROM pair))
+		DELETE FROM oauth2_refresh WHERE token = $1 OR id IN (SELECT refresh_token_id FROM pair)`, token)
+	return err
 }
 
 // RemoveRefresh revokes or deletes refresh osin.AccessData.

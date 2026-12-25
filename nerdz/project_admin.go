@@ -82,7 +82,7 @@ func validateProjectName(name string) error {
 	if !utf8.ValidString(name) || utf8.RuneCountInString(name) < minProjectName {
 		return invalidProject("name: at least %d characters", minProjectName)
 	}
-	if utf8.RuneCountInString(name) >= maxProjectName || len(html.EscapeString(name)) > maxProjectName {
+	if utf8.RuneCountInString(name) >= maxProjectName || len(utils.EscapeHTML(name)) > maxProjectName {
 		return invalidProject("name: too long")
 	}
 	if _, err := strconv.ParseFloat(name, 64); err == nil {
@@ -113,11 +113,11 @@ func projectText(description, goal, website, photo string) ([]string, error) {
 		if link.value != "" && !IsValidURL(link.value) {
 			return nil, invalidProject("%s: not a valid URL", link.name)
 		}
-		if len(html.EscapeString(link.value)) > maxLinkBytes {
+		if len(utils.EscapeHTML(link.value)) > maxLinkBytes {
 			return nil, invalidProject("%s: too long", link.name)
 		}
 	}
-	return []string{description, goal, html.EscapeString(website), html.EscapeString(photo)}, nil
+	return []string{description, goal, utils.EscapeHTML(website), utils.EscapeHTML(photo)}, nil
 }
 
 func nullable(value string) sql.NullString {
@@ -134,7 +134,7 @@ func (user *User) CreateProject(fields *ProjectFields) (*Project, error) {
 	if err != nil {
 		return nil, err
 	}
-	escaped := html.EscapeString(name)
+	escaped := utils.EscapeHTML(name)
 
 	tx, err := Db().DB().Begin()
 	if err != nil {

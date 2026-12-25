@@ -181,6 +181,11 @@ func (pm *Pm) NumericOwners() []uint64 {
 	return []uint64{pm.To, pm.From}
 }
 
+// NumericEditors returns the ids of the users that can edit the pm: nobody
+func (pm *Pm) NumericEditors() []uint64 {
+	return nil
+}
+
 // Owners returns a slice of *User representing the users who own the pm
 func (pm *Pm) Owners() (ret []*User) {
 	return Users(pm.NumericOwners())
@@ -192,7 +197,7 @@ func (pm *Pm) Revisions() (modifications []string) {
 }
 
 // RevisionsNumber returns the number of the revisions
-func (pm *Pm) RevisionsNumber() uint8 {
+func (pm *Pm) RevisionsNumber() uint64 {
 	return 0
 }
 

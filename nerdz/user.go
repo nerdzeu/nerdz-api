@@ -354,7 +354,7 @@ func (user *User) Pms(otherUser uint64, options PmsOptions) (*[]Pm, error) {
 	var pms []Pm
 
 	query := Db().Model(Pm{}).Where(
-		`("from" = ? AND "to" = ?) OR ("from" = ? AND "to" = ?)`,
+		`(("from" = ? AND "to" = ?) OR ("from" = ? AND "to" = ?))`,
 		user.ID(), otherUser, otherUser, user.ID())
 	// build query in function of parameters
 	query = pmsQueryBuilder(query, options)
@@ -540,10 +540,12 @@ func (user *User) Postlist(options PostlistOptions) *[]ExistingPost {
 func appendComment(table string, hpid, from uint64, message string) (uint64, error) {
 	var hcid, author uint64
 	var last string
-	var editable bool
+	var editable, closed bool
 	err := Db().DB().QueryRow(
-		`SELECT hcid, "from", message, editable FROM `+table+` WHERE hpid = $1 ORDER BY hcid DESC LIMIT 1`,
-		hpid).Scan(&hcid, &author, &last, &editable)
+		`SELECT c.hcid, c."from", c.message, c.editable, p.closed FROM `+table+` c
+		JOIN `+strings.TrimSuffix(table, "comments")+`posts p ON p.hpid = c.hpid
+		WHERE c.hpid = $1 ORDER BY c.hcid DESC LIMIT 1`,
+		hpid).Scan(&hcid, &author, &last, &editable, &closed)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, nil
 	}
@@ -554,7 +556,8 @@ func appendComment(table string, hpid, from uint64, message string) (uint64, err
 	if strings.TrimSpace(parts[len(parts)-1]) == strings.TrimSpace(message) {
 		return 0, errors.New("FLOOD")
 	}
-	if author != from || !editable {
+	if author != from || !editable || closed {
+		// a new comment: the database refuses it when the post is closed
 		return 0, nil
 	}
 	if _, err = Db().DB().Exec(`UPDATE `+table+` SET message = message || E'\n\n' || $2 WHERE hcid = $1`, hcid, message); err != nil {
@@ -933,11 +936,17 @@ func (user *User) Language() string {
 	return user.Lang
 }
 
+// Banned tells whether the account is banned: it can't use the API, like the website
+func (user *User) Banned() (banned bool, err error) {
+	err = Db().DB().QueryRow(`SELECT EXISTS(SELECT 1 FROM ban WHERE "user" = $1)`, user.ID()).Scan(&banned)
+	return
+}
+
 // Can* methods
 
 // CanEdit returns true if user can edit the editingMessage
 func (user *User) CanEdit(message editingMessage) bool {
-	return message.ID() > 0 && message.IsEditable() && utils.InSlice(user.ID(), message.NumericOwners())
+	return message.ID() > 0 && message.IsEditable() && utils.InSlice(user.ID(), message.NumericEditors())
 }
 
 // CanDelete returns true if user can delete the existingMessage

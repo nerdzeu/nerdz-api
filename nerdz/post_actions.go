@@ -21,6 +21,8 @@ import (
 	"errors"
 	"reflect"
 	"time"
+
+	"github.com/labstack/gommon/log"
 )
 
 // RevisionTO is an earlier version of a post or of a comment: the message as it was before
@@ -110,6 +112,9 @@ func (user *User) MutedUsers(post ExistingPost) []*User {
 		if rows.Scan(&id) == nil {
 			ids = append(ids, id)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Errorf("MutedUsers(%d): %s", post.ID(), err)
 	}
 	return Users(ids)
 }

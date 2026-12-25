@@ -42,6 +42,10 @@ If you want to contribute, you should be at least a [NERDZ](http://www.nerdz.eu/
 
 Developers can go to `doc/CONTRIBUTING.md` to see the developer's guide to NERDZ-API.
 
+The checks of the CI run locally too: `ci/lint.sh` (golangci-lint: bugs, security, complexity; and
+govulncheck), `ci/test.sh -race` (see `ci/testdb.sh`), or `pre-commit install` to run the linters
+before each commit.
+
 # License
 
 Copyright (C) 2016-2020 Paolo Galeone; nessuno@nerdz.eu

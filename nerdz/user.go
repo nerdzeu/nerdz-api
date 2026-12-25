@@ -387,7 +387,7 @@ func (user *User) Vote(message existingMessage, vote int8) (Vote, error) {
 		if vote == 0 {
 			err = Db().Delete(&dbVote)
 		} else {
-			if Db().Where(&dbVote).Scan(&dbVote) == sql.ErrNoRows {
+			if errors.Is(Db().Where(&dbVote).Scan(&dbVote), sql.ErrNoRows) {
 				dbVote.Vote = vote
 				err = Db().Create(&dbVote)
 			} else {
@@ -402,7 +402,7 @@ func (user *User) Vote(message existingMessage, vote int8) (Vote, error) {
 		if vote == 0 {
 			err = Db().Delete(&dbVote)
 		} else {
-			if Db().Where(&dbVote).Scan(&dbVote) == sql.ErrNoRows {
+			if errors.Is(Db().Where(&dbVote).Scan(&dbVote), sql.ErrNoRows) {
 				dbVote.Vote = vote
 				err = Db().Create(&dbVote)
 			} else {
@@ -417,7 +417,7 @@ func (user *User) Vote(message existingMessage, vote int8) (Vote, error) {
 		if vote == 0 {
 			err = Db().Delete(&dbVote)
 		} else {
-			if Db().Where(&dbVote).Scan(&dbVote) == sql.ErrNoRows {
+			if errors.Is(Db().Where(&dbVote).Scan(&dbVote), sql.ErrNoRows) {
 				dbVote.Vote = vote
 				err = Db().Create(&dbVote)
 			} else {
@@ -432,7 +432,7 @@ func (user *User) Vote(message existingMessage, vote int8) (Vote, error) {
 		if vote == 0 {
 			err = Db().Delete(&dbVote)
 		} else {
-			if Db().Where(&dbVote).Scan(&dbVote) == sql.ErrNoRows {
+			if errors.Is(Db().Where(&dbVote).Scan(&dbVote), sql.ErrNoRows) {
 				dbVote.Vote = vote
 				err = Db().Create(&dbVote)
 			} else {
@@ -447,7 +447,7 @@ func (user *User) Vote(message existingMessage, vote int8) (Vote, error) {
 		if vote == 0 {
 			err = Db().Delete(&dbVote)
 		} else {
-			if Db().Where(&dbVote).Scan(&dbVote) == sql.ErrNoRows {
+			if errors.Is(Db().Where(&dbVote).Scan(&dbVote), sql.ErrNoRows) {
 				dbVote.Vote = vote
 				err = Db().Create(&dbVote)
 			} else {

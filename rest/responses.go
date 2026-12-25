@@ -161,6 +161,7 @@ type Me struct {
 				Name      string   `json:"name"`
 				Nation    string   `json:"nation"`
 				Online    bool     `json:"online"`
+				Devices   []string `json:"devices"`
 				Quotes    []string `json:"quotes"`
 				Surname   string   `json:"surname"`
 				Timezone  string   `json:"timezone"`
@@ -211,6 +212,7 @@ type ProjectsIdFollowers struct {
 				Name      string   `json:"name"`
 				Nation    string   `json:"nation"`
 				Online    bool     `json:"online"`
+				Devices   []string `json:"devices"`
 				Quotes    []string `json:"quotes"`
 				Surname   string   `json:"surname"`
 				Timezone  string   `json:"timezone"`
@@ -331,6 +333,7 @@ type UsersIdWhitelist struct {
 				Name      string   `json:"name"`
 				Nation    string   `json:"nation"`
 				Online    bool     `json:"online"`
+				Devices   []string `json:"devices"`
 				Quotes    []string `json:"quotes"`
 				Surname   string   `json:"surname"`
 				Timezone  string   `json:"timezone"`
@@ -395,6 +398,7 @@ type MeBlacklist struct {
 				Name      string      `json:"name"`
 				Nation    string      `json:"nation"`
 				Online    bool        `json:"online"`
+				Devices   []string    `json:"devices"`
 				Quotes    []string    `json:"quotes"`
 				Surname   string      `json:"surname"`
 				Timezone  string      `json:"timezone"`
@@ -445,6 +449,7 @@ type ProjectsIdMembers struct {
 				Name      string      `json:"name"`
 				Nation    string      `json:"nation"`
 				Online    bool        `json:"online"`
+				Devices   []string    `json:"devices"`
 				Quotes    []string    `json:"quotes"`
 				Surname   string      `json:"surname"`
 				Timezone  string      `json:"timezone"`
@@ -495,6 +500,7 @@ type UsersId struct {
 				Name      string   `json:"name"`
 				Nation    string   `json:"nation"`
 				Online    bool     `json:"online"`
+				Devices   []string `json:"devices"`
 				Quotes    []string `json:"quotes"`
 				Surname   string   `json:"surname"`
 				Timezone  string   `json:"timezone"`
@@ -650,6 +656,7 @@ type MeWhitelisting struct {
 				Name      string      `json:"name"`
 				Nation    string      `json:"nation"`
 				Online    bool        `json:"online"`
+				Devices   []string    `json:"devices"`
 				Quotes    []string    `json:"quotes"`
 				Surname   string      `json:"surname"`
 				Timezone  string      `json:"timezone"`
@@ -840,6 +847,7 @@ type UsersIdBlacklist struct {
 				Name      string      `json:"name"`
 				Nation    string      `json:"nation"`
 				Online    bool        `json:"online"`
+				Devices   []string    `json:"devices"`
 				Quotes    []string    `json:"quotes"`
 				Surname   string      `json:"surname"`
 				Timezone  string      `json:"timezone"`
@@ -890,6 +898,7 @@ type MeFollowingUsers struct {
 				Name      string      `json:"name"`
 				Nation    string      `json:"nation"`
 				Online    bool        `json:"online"`
+				Devices   []string    `json:"devices"`
 				Quotes    []string    `json:"quotes"`
 				Surname   string      `json:"surname"`
 				Timezone  string      `json:"timezone"`
@@ -985,6 +994,7 @@ type MeBlacklisting struct {
 				Name      string      `json:"name"`
 				Nation    string      `json:"nation"`
 				Online    bool        `json:"online"`
+				Devices   []string    `json:"devices"`
 				Quotes    []string    `json:"quotes"`
 				Surname   string      `json:"surname"`
 				Timezone  string      `json:"timezone"`
@@ -1217,6 +1227,7 @@ type UsersIdBlacklisting struct {
 				Name      string      `json:"name"`
 				Nation    string      `json:"nation"`
 				Online    bool        `json:"online"`
+				Devices   []string    `json:"devices"`
 				Quotes    []string    `json:"quotes"`
 				Surname   string      `json:"surname"`
 				Timezone  string      `json:"timezone"`
@@ -1317,6 +1328,7 @@ type UsersIdWhitelisting struct {
 				Name      string      `json:"name"`
 				Nation    string      `json:"nation"`
 				Online    bool        `json:"online"`
+				Devices   []string    `json:"devices"`
 				Quotes    []string    `json:"quotes"`
 				Surname   string      `json:"surname"`
 				Timezone  string      `json:"timezone"`
@@ -1412,6 +1424,7 @@ type MeFollowers struct {
 				Name      string      `json:"name"`
 				Nation    string      `json:"nation"`
 				Online    bool        `json:"online"`
+				Devices   []string    `json:"devices"`
 				Quotes    []string    `json:"quotes"`
 				Surname   string      `json:"surname"`
 				Timezone  string      `json:"timezone"`
@@ -1462,6 +1475,7 @@ type UsersIdFriends struct {
 				Name      string      `json:"name"`
 				Nation    string      `json:"nation"`
 				Online    bool        `json:"online"`
+				Devices   []string    `json:"devices"`
 				Quotes    []string    `json:"quotes"`
 				Surname   string      `json:"surname"`
 				Timezone  string      `json:"timezone"`
@@ -1567,6 +1581,7 @@ type MeWhitelist struct {
 				Name      string   `json:"name"`
 				Nation    string   `json:"nation"`
 				Online    bool     `json:"online"`
+				Devices   []string `json:"devices"`
 				Quotes    []string `json:"quotes"`
 				Surname   string   `json:"surname"`
 				Timezone  string   `json:"timezone"`
@@ -1631,6 +1646,7 @@ type UsersIdFollowingUsers struct {
 				Name      string      `json:"name"`
 				Nation    string      `json:"nation"`
 				Online    bool        `json:"online"`
+				Devices   []string    `json:"devices"`
 				Quotes    []string    `json:"quotes"`
 				Surname   string      `json:"surname"`
 				Timezone  string      `json:"timezone"`
@@ -1793,6 +1809,7 @@ type UsersIdFollowers struct {
 				Name      string      `json:"name"`
 				Nation    string      `json:"nation"`
 				Online    bool        `json:"online"`
+				Devices   []string    `json:"devices"`
 				Quotes    []string    `json:"quotes"`
 				Surname   string      `json:"surname"`
 				Timezone  string      `json:"timezone"`
@@ -1843,6 +1860,7 @@ type MeFriends struct {
 				Name      string      `json:"name"`
 				Nation    string      `json:"nation"`
 				Online    bool        `json:"online"`
+				Devices   []string    `json:"devices"`
 				Quotes    []string    `json:"quotes"`
 				Surname   string      `json:"surname"`
 				Timezone  string      `json:"timezone"`

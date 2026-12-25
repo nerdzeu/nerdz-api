@@ -826,6 +826,7 @@ type PersonalInfoTO struct {
 	original  *PersonalInfo
 	ID        uint64    `json:"id"`
 	IsOnline  bool      `json:"online"`
+	Devices   []Device  `json:"devices"`
 	Nation    string    `json:"nation"`
 	Timezone  string    `json:"timezone"`
 	Username  string    `json:"username"`

@@ -4667,6 +4667,14 @@
                     "format": "date-time",
                     "x-go-name": "Birthday"
                 },
+                "devices": {
+                    "description": "Devices are the ones the user is online with: mobile, desktop, both, or none when it is not known",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "x-go-name": "Devices"
+                },
                 "gravatar": {
                     "type": "string",
                     "x-go-name": "Gravatar"

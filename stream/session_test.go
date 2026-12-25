@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/nerdzeu/nerdz-api/hub"
+	"github.com/nerdzeu/nerdz-api/nerdz"
 )
 
 func TestOffers(t *testing.T) {
@@ -50,7 +51,7 @@ type fakes struct {
 func (f *fakes) install(t *testing.T) {
 	oldValid, oldOnline := tokenValid, markOnline
 	tokenValid = func(string) bool { f.mu.Lock(); defer f.mu.Unlock(); return f.valid }
-	markOnline = func(uint64) error { f.mu.Lock(); defer f.mu.Unlock(); f.online++; return nil }
+	markOnline = func(uint64, nerdz.Device) error { f.mu.Lock(); defer f.mu.Unlock(); f.online++; return nil }
 	t.Cleanup(func() { tokenValid, markOnline = oldValid, oldOnline })
 }
 

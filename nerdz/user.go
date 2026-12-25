@@ -295,6 +295,7 @@ func (user *User) UserHome(options PostlistOptions) *[]UserPost {
 
 	query := Db().Model(userPost).Order("hpid DESC")
 	query = query.Where("("+UserPost{}.TableName()+`."to" NOT IN (SELECT "to" FROM blacklist WHERE "from" = ?))`, user.ID())
+	query = query.Where("("+UserPost{}.TableName()+`."from" NOT IN (SELECT "to" FROM blacklist WHERE "from" = ?))`, user.ID())
 
 	options.Model = userPost
 	query = postlistQueryBuilder(query, options, user)
@@ -513,6 +514,12 @@ func (user *User) Postlist(options PostlistOptions) *[]ExistingPost {
 		Joins("JOIN "+users+" ON "+users+".counter = "+post.TableName()+".to").
 		Where(`"to" = ?`, user.ID())
 
+	if options.Viewer != 0 {
+		// as the website: nothing of the board of a blacklisted user, nor of who is blacklisted
+		query = query.Where(post.TableName()+`."from" NOT IN (SELECT "to" FROM blacklist WHERE "from" = ?) AND `+
+			post.TableName()+`."to" NOT IN (SELECT "to" FROM blacklist WHERE "from" = ?)`, options.Viewer, options.Viewer)
+	}
+
 	options.Model = post
 
 	var userPosts []UserPost
@@ -626,10 +633,60 @@ func (user *User) Add(message newMessage) error {
 
 // Delete an existing message
 func (user *User) Delete(message existingMessage) error {
-	if user.CanDelete(message) {
-		return Db().Delete(message)
+	if !user.CanDelete(message) {
+		return errors.New("you can't delete this message")
 	}
-	return errors.New("you can't delete this message")
+	switch message := message.(type) {
+	case *UserPostComment:
+		return deleteComment(message.TableName(), message.Hcid)
+	case *ProjectPostComment:
+		return deleteComment(message.TableName(), message.Hcid)
+	}
+	return Db().Delete(message)
+}
+
+// deleteComment deletes a comment of table (comments or groups_comments) as the website does:
+// with its notifications and, when it was the last one of its author on the post, with the
+// users the author muted there.
+func deleteComment(table string, hcid uint64) error {
+	var deleted int
+	err := Db().DB().QueryRow(`WITH c AS (
+			DELETE FROM `+table+` WHERE hcid = $1 RETURNING hpid, "from", "time"
+		), notified AS (
+			DELETE FROM `+table+`_notify n USING c
+			WHERE n.hpid = c.hpid AND n."from" = c."from" AND n."time" = c."time"
+		), muted AS (
+			DELETE FROM `+table+`_no_notify m USING c
+			WHERE m.hpid = c.hpid AND m."to" = c."from" AND NOT EXISTS (
+				SELECT 1 FROM `+table+` o WHERE o.hpid = c.hpid AND o."from" = c."from" AND o.hcid <> $1)
+		)
+		SELECT COUNT(*) FROM c`, hcid).Scan(&deleted)
+	if err != nil {
+		return err
+	}
+	if deleted == 0 {
+		return errors.New("the comment does not exist")
+	}
+	return nil
+}
+
+// createOnce inserts row, a relation of a user (a follow, a bookmark...), unless it is already
+// there: then row becomes the existing one. Doing something twice is not an error, as on the
+// website. The insert is not tried on an existing row: it would count for the flood control.
+func createOnce(row igor.DBModel) error {
+	if err := Db().Model(row).Where(row).Scan(row); err == nil {
+		return nil
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	return Db().Create(row)
+}
+
+// removeRelation deletes from table the row of the user "from" on id, a value of column.
+// Removing what is not there is not an error, as on the website.
+func removeRelation(table, column string, from, id uint64) error {
+	_, err := Db().DB().Exec(`DELETE FROM `+table+` WHERE "from" = $1 AND "`+column+`" = $2`, from, id)
+	return err
 }
 
 // Edit an existing message
@@ -662,10 +719,10 @@ func (user *User) Follow(board Board) error {
 
 	switch board := board.(type) {
 	case *User:
-		return Db().Create(&UserFollower{From: user.ID(), To: board.ID()})
+		return createOnce(&UserFollower{From: user.ID(), To: board.ID()})
 
 	case *Project:
-		return Db().Create(&ProjectFollower{From: user.ID(), To: board.ID()})
+		return createOnce(&ProjectFollower{From: user.ID(), To: board.ID()})
 
 	}
 
@@ -714,10 +771,14 @@ func (user *User) Unfollow(board Board) error {
 
 	switch board := board.(type) {
 	case *User:
-		return Db().Where(&UserFollower{From: user.ID(), To: board.ID()}).Delete(UserFollower{})
+		return removeRelation(UserFollower{}.TableName(), "to", user.ID(), board.ID())
 
 	case *Project:
-		return Db().Where(&ProjectFollower{From: user.ID(), To: board.ID()}).Delete(ProjectFollower{})
+		// as on the website, a member that unfollows the project leaves it
+		if err := removeRelation(ProjectMember{}.TableName(), "to", user.ID(), board.ID()); err != nil {
+			return err
+		}
+		return removeRelation(ProjectFollower{}.TableName(), "to", user.ID(), board.ID())
 
 	}
 
@@ -735,12 +796,12 @@ func (user *User) Bookmark(post ExistingPost) (Bookmark, error) {
 	switch post := post.(type) {
 	case *UserPost:
 		bookmark := UserPostBookmark{From: user.ID(), Hpid: post.ID()}
-		err := Db().Create(&bookmark)
+		err := createOnce(&bookmark)
 		return &bookmark, err
 
 	case *ProjectPost:
 		bookmark := ProjectPostBookmark{From: user.ID(), Hpid: post.ID()}
-		err := Db().Create(&bookmark)
+		err := createOnce(&bookmark)
 		return &bookmark, err
 	}
 
@@ -756,10 +817,10 @@ func (user *User) Unbookmark(post ExistingPost) error {
 
 	switch post := post.(type) {
 	case *UserPost:
-		return Db().Where(&UserPostBookmark{From: user.ID(), Hpid: post.ID()}).Delete(UserPostBookmark{})
+		return removeRelation(UserPostBookmark{}.TableName(), "hpid", user.ID(), post.ID())
 
 	case *ProjectPost:
-		return Db().Where(&ProjectPostBookmark{From: user.ID(), Hpid: post.ID()}).Delete(ProjectPostBookmark{})
+		return removeRelation(ProjectPostBookmark{}.TableName(), "hpid", user.ID(), post.ID())
 	}
 
 	return errors.New("invalid post type " + reflect.TypeOf(post).String())
@@ -776,12 +837,12 @@ func (user *User) Lurk(post ExistingPost) (Lurk, error) {
 	switch post := post.(type) {
 	case *UserPost:
 		lurk := UserPostLurk{From: user.ID(), Hpid: post.ID()}
-		err := Db().Create(&lurk)
+		err := createOnce(&lurk)
 		return &lurk, err
 
 	case *ProjectPost:
 		lurk := ProjectPostLurk{From: user.ID(), Hpid: post.ID()}
-		err := Db().Create(&lurk)
+		err := createOnce(&lurk)
 		return &lurk, err
 	}
 
@@ -797,10 +858,10 @@ func (user *User) Unlurk(post ExistingPost) error {
 
 	switch post := post.(type) {
 	case *UserPost:
-		return Db().Where(&UserPostLurk{From: user.ID(), Hpid: post.ID()}).Delete(UserPostLurk{})
+		return removeRelation(UserPostLurk{}.TableName(), "hpid", user.ID(), post.ID())
 
 	case *ProjectPost:
-		return Db().Where(&ProjectPostLurk{From: user.ID(), Hpid: post.ID()}).Delete(ProjectPostLurk{})
+		return removeRelation(ProjectPostLurk{}.TableName(), "hpid", user.ID(), post.ID())
 	}
 
 	return errors.New("invalid post type " + reflect.TypeOf(post).String())
@@ -819,13 +880,13 @@ func (user *User) Lock(post ExistingPost, users ...*User) (*[]Lock, error) {
 	case *UserPost:
 		if len(users) == 0 {
 			lock := UserPostLock{User: user.ID(), Hpid: post.ID()}
-			err := Db().Create(&lock)
+			err := createOnce(&lock)
 			return &[]Lock{&lock}, err
 		}
 		var locks []Lock
 		for _, other := range users {
 			lock := UserPostUserLock{From: other.ID(), To: user.ID(), Hpid: post.ID()}
-			if err := Db().Create(&lock); err != nil {
+			if err := createOnce(&lock); err != nil {
 				return nil, err
 			}
 			locks = append(locks, Lock(&lock))
@@ -835,13 +896,13 @@ func (user *User) Lock(post ExistingPost, users ...*User) (*[]Lock, error) {
 	case *ProjectPost:
 		if len(users) == 0 {
 			lock := ProjectPostLock{User: user.ID(), Hpid: post.ID()}
-			err := Db().Create(&lock)
+			err := createOnce(&lock)
 			return &[]Lock{&lock}, err
 		}
 		var locks []Lock
 		for _, other := range users {
 			lock := ProjectPostUserLock{From: other.ID(), To: user.ID(), Hpid: post.ID()}
-			if err := Db().Create(&lock); err != nil {
+			if err := createOnce(&lock); err != nil {
 				return nil, err
 			}
 			locks = append(locks, Lock(&lock))

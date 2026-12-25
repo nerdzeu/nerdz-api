@@ -213,6 +213,7 @@ func setPostlist() echo.MiddlewareFunc {
 				OlderModel: olderModel,
 				Newer:      newer,
 				NewerModel: newerModel,
+				Viewer:     viewer(c),
 			})
 
 			return next(c)
@@ -237,14 +238,23 @@ func setCommentList() echo.MiddlewareFunc {
 			n, _ := strconv.ParseUint(c.QueryParam("n"), 10, 8)
 
 			c.Set("commentlistOptions", &nerdz.CommentlistOptions{
-				N:     nerdz.AtMostComments(n),
-				Older: older,
-				Newer: newer,
+				N:      nerdz.AtMostComments(n),
+				Older:  older,
+				Newer:  newer,
+				Viewer: viewer(c),
 			})
 
 			return next(c)
 		})
 	}
+}
+
+// viewer returns the ID of the current user, 0 when there is none
+func viewer(c echo.Context) uint64 {
+	if me, ok := c.Get("me").(*nerdz.User); ok && me != nil {
+		return me.ID()
+	}
+	return 0
 }
 
 // setPmsOptions is the middleware that sets the "pmsOptions" = *nerdz.PmsOptions into the current context

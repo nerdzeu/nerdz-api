@@ -28,7 +28,8 @@ import (
 )
 
 // secretParams are the query parameters that must not be written in the logs
-var secretParams = []string{"access_token", "refresh_token", "code", "code_verifier", "client_secret"}
+var secretParams = []string{"access_token", "refresh_token", "code", "code_verifier", "client_secret",
+	"authorized_code", "password", "token"}
 
 // redactURI returns uri with the values of the secretParams replaced by REDACTED
 func redactURI(uri string) string {

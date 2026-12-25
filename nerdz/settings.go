@@ -200,7 +200,7 @@ type assignment struct {
 }
 
 func text(value *string) string {
-	return html.EscapeString(strings.TrimSpace(*value))
+	return utils.EscapeHTML(strings.TrimSpace(*value))
 }
 
 // validate checks the update and returns the columns of users and of profiles to change
@@ -213,10 +213,10 @@ func (s *SettingsUpdate) validate() (users, profiles []assignment, err error) {
 		if utf8.RuneCountInString(v) < minNameLength {
 			return invalid("%s: at least %d characters", field, minNameLength)
 		}
-		if !utf8.ValidString(v) || len(html.EscapeString(v)) > maxNameBytes {
+		if !utf8.ValidString(v) || len(utils.EscapeHTML(v)) > maxNameBytes {
 			return invalid("%s: too long", field)
 		}
-		users = append(users, assignment{field, html.EscapeString(v)})
+		users = append(users, assignment{field, utils.EscapeHTML(v)})
 		return nil
 	}
 	if err = name("name", s.Name); err != nil {
@@ -316,7 +316,7 @@ func (s *SettingsUpdate) validate() (users, profiles []assignment, err error) {
 		if v != "" && (!utf8.ValidString(v) || !c.valid(v)) {
 			return nil, nil, invalid("%s: not valid", c.column)
 		}
-		v = html.EscapeString(v)
+		v = utils.EscapeHTML(v)
 		if len(v) > c.max {
 			return nil, nil, invalid("%s: too long", c.column)
 		}
@@ -334,11 +334,11 @@ func (s *SettingsUpdate) interests() ([]string, error) {
 		if v == "" || seen[strings.ToLower(v)] {
 			continue
 		}
-		if !utf8.ValidString(v) || len(html.EscapeString(v)) > maxInterest {
+		if !utf8.ValidString(v) || len(utils.EscapeHTML(v)) > maxInterest {
 			return nil, invalid("interests: %q is too long", v)
 		}
 		seen[strings.ToLower(v)] = true
-		ret = append(ret, html.EscapeString(v))
+		ret = append(ret, utils.EscapeHTML(v))
 	}
 	if len(ret) > maxInterests {
 		return nil, invalid("interests: at most %d", maxInterests)

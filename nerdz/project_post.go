@@ -119,6 +119,11 @@ func (post *ProjectPost) NumericOwners() (ret []uint64) {
 	return
 }
 
+// NumericEditors returns the ids of the users that can edit the post: who can delete it
+func (post *ProjectPost) NumericEditors() []uint64 {
+	return post.NumericOwners()
+}
+
 // Owners returns a slice of *User representing the users who own the post
 func (post *ProjectPost) Owners() (ret []*User) {
 	return Users(post.NumericOwners())
@@ -148,7 +153,7 @@ func (post *ProjectPost) Revisions() (modifications []string) {
 }
 
 // RevisionsNumber returns the number of the revisions
-func (post *ProjectPost) RevisionsNumber() (count uint8) {
+func (post *ProjectPost) RevisionsNumber() (count uint64) {
 	_ = Db().Model(ProjectPostRevision{}).Where(&ProjectPostRevision{Hpid: post.ID()}).Count(&count)
 	return
 }
@@ -233,7 +238,7 @@ func (post *ProjectPost) Comments(options CommentlistOptions) *[]ExistingComment
 }
 
 // CommentsCount returns the number of comment's post
-func (post *ProjectPost) CommentsCount() (count uint8) {
+func (post *ProjectPost) CommentsCount() (count uint64) {
 	_ = Db().Model(ProjectPostComment{}).Where(&ProjectPostComment{Hpid: post.ID()}).Count(&count)
 	return
 }
@@ -260,7 +265,7 @@ func (post *ProjectPost) Bookmarkers() []*User {
 }
 
 // BookmarksCount returns the number of users that bookmarked the post
-func (post *ProjectPost) BookmarksCount() (count uint8) {
+func (post *ProjectPost) BookmarksCount() (count uint64) {
 	_ = Db().Model(ProjectPostBookmark{}).Where(&ProjectPostBookmark{Hpid: post.ID()}).Count(&count)
 	return
 }
@@ -277,7 +282,7 @@ func (post *ProjectPost) Lurkers() []*User {
 }
 
 // LurkersCount returns the number of users that are lurking the post
-func (post *ProjectPost) LurkersCount() (count uint8) {
+func (post *ProjectPost) LurkersCount() (count uint64) {
 	_ = Db().Model(ProjectPostLurk{}).Where(&ProjectPostLurk{Hpid: post.ID()}).Count(&count)
 	return
 }

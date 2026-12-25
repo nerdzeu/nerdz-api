@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"reflect"
 	"sort"
 	"strconv"
@@ -161,26 +162,69 @@ func InvalidScopeResponse(requiredScope string, c echo.Context) error {
 	return errors.New(message)
 }
 
+// ErrZeroID is the error of the id 0: no row has it, and igor ignores the empty fields of a
+// condition, so it would select any row.
+var ErrZeroID = errors.New("0 is not a valid identifier")
+
+// ParseID parses the numeric id param
+func ParseID(param string) (uint64, error) {
+	id, err := strconv.ParseUint(param, 10, 64)
+	if err == nil && id == 0 {
+		err = ErrZeroID
+	}
+	return id, err
+}
+
+// pathParam returns the parameter name of the path, decoded: echo takes it from the encoded path when
+// there is one, that is when a name has characters like ";" or "#"
+func pathParam(c echo.Context, name string) string {
+	param := c.Param(name)
+	if c.Request().URL.RawPath == "" {
+		return param
+	}
+	if decoded, err := url.PathUnescape(param); err == nil {
+		return decoded
+	}
+	return param
+}
+
 // resolveID parses param as a numeric id. If param is not a number it is a name (username
 // or project name, case insensitive) and query, that has a single parameter, returns its id.
 func resolveID(param, query string) (uint64, error) {
 	if id, err := strconv.ParseUint(param, 10, 64); err == nil {
+		if id == 0 {
+			return 0, ErrZeroID
+		}
 		return id, nil
 	}
 	var id uint64
-	if err := nerdz.Db().DB().QueryRow(query, param).Scan(&id); err != nil {
-		return 0, fmt.Errorf("%s not found", param)
+	// the names are stored, and answered, escaped: a client sends them as they are read, or as
+	// they were answered
+	for _, name := range []string{utils.EscapeHTML(param), param} {
+		if err := nerdz.Db().DB().QueryRow(query, name).Scan(&id); err == nil {
+			return id, nil
+		}
 	}
-	return id, nil
+	return 0, fmt.Errorf("%s not found", param)
 }
 
 // User extract "id" (a numeric id or a username) from the url parameter, parse it and returns
 // the User if the "me" (in the context) user is allowed to see it.
 // Otherwise returns an error
 func User(userID string, c echo.Context) (*nerdz.User, error) {
+	return findUser(userID, c, true)
+}
+
+// AnyUser is User without the check that "me" can see the profile: to take out of one's lists a
+// user who blacklisted "me"
+func AnyUser(userID string, c echo.Context) (*nerdz.User, error) {
+	return findUser(userID, c, false)
+}
+
+func findUser(userID string, c echo.Context, mustSee bool) (*nerdz.User, error) {
 	var id uint64
 	var err error
-	if id, err = resolveID(c.Param(userID), `SELECT counter FROM users WHERE lower(username) = lower($1)`); err != nil {
+	if id, err = resolveID(pathParam(c, userID), `SELECT counter FROM users WHERE lower(username) = lower($1)`); err != nil {
 		if e := c.JSON(http.StatusBadRequest, &Response{
 			HumanMessage: "Invalid user identifier specified",
 			Message:      err.Error(),
@@ -207,7 +251,7 @@ func User(userID string, c echo.Context) (*nerdz.User, error) {
 	}
 
 	me := c.Get("me").(*nerdz.User)
-	if !me.CanSee(user) {
+	if mustSee && !me.CanSee(user) {
 		message := "You can't see the required profile"
 		if err = c.JSON(http.StatusUnauthorized, &Response{
 			HumanMessage: message,
@@ -228,7 +272,7 @@ func User(userID string, c echo.Context) (*nerdz.User, error) {
 func Project(projectID string, c echo.Context) (*nerdz.Project, error) {
 	var id uint64
 	var e error
-	if id, e = resolveID(c.Param(projectID), `SELECT counter FROM groups WHERE lower(name) = lower($1)`); e != nil {
+	if id, e = resolveID(pathParam(c, projectID), `SELECT counter FROM groups WHERE lower(name) = lower($1)`); e != nil {
 		if err := c.JSON(http.StatusBadRequest, &Response{
 			HumanMessage: "Invalid project identifier specified",
 			Message:      e.Error(),

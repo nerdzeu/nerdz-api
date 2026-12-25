@@ -692,7 +692,13 @@ func ProjectFollowing() echo.HandlerFunc {
 		if !rest.IsGranted("profile:read", c) {
 			return rest.InvalidScopeResponse("profile:read", c)
 		}
-		following := c.Get("other").(*nerdz.User).ProjectFollowing()
+		me := c.Get("me").(*nerdz.User)
+		following := []*nerdz.Project{}
+		for _, project := range c.Get("other").(*nerdz.User).ProjectFollowing() {
+			if me.CanSee(project) {
+				following = append(following, project)
+			}
+		}
 		return rest.SelectFields(rest.GetProjectsInfo(following), c)
 	}
 }

@@ -252,9 +252,16 @@ func (user *User) Bookmarks(n int, before *time.Time) ([]ExistingPost, []time.Ti
 	if before != nil {
 		beforeArg = *before
 	}
-	rows, err := Db().DB().Query(`SELECT hpid, "time", 1 AS type FROM bookmarks WHERE "from" = $1 AND ($2::timestamp IS NULL OR "time" < $2)
+	// not the posts the user can no longer see (CanSee)
+	rows, err := Db().DB().Query(`SELECT b.hpid, b."time", 1 AS type FROM bookmarks b JOIN posts p ON p.hpid = b.hpid
+        WHERE b."from" = $1 AND ($2::timestamp IS NULL OR b."time" < $2)
+        AND NOT EXISTS (SELECT 1 FROM blacklist l WHERE l."from" = p."to" AND l."to" = $1)
         UNION ALL
-        SELECT hpid, "time", 0 AS type FROM groups_bookmarks WHERE "from" = $1 AND ($2::timestamp IS NULL OR "time" < $2)
+        SELECT b.hpid, b."time", 0 AS type FROM groups_bookmarks b JOIN groups_posts p ON p.hpid = b.hpid
+        JOIN groups g ON g.counter = p."to"
+        WHERE b."from" = $1 AND ($2::timestamp IS NULL OR b."time" < $2)
+        AND (g.visible OR EXISTS (SELECT 1 FROM groups_owners o WHERE o."to" = g.counter AND o."from" = $1)
+            OR EXISTS (SELECT 1 FROM groups_members m WHERE m."to" = g.counter AND m."from" = $1))
         ORDER BY "time" DESC LIMIT $3`, user.ID(), beforeArg, n)
 	if err != nil {
 		return nil, nil, err

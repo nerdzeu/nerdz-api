@@ -20,7 +20,6 @@ package user
 import (
 	"errors"
 	"net/http"
-	"strconv"
 
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/gommon/log"
@@ -46,6 +45,25 @@ func SetOther() echo.MiddlewareFunc {
 	}
 }
 
+// OnlyMe is the middleware that refuses the lists of another user: whom they blacklisted or
+// whitelisted is not public, on the website too
+func OnlyMe() echo.MiddlewareFunc {
+	return func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c echo.Context) error {
+			if c.Get("other").(*nerdz.User).ID() != c.Get("me").(*nerdz.User).ID() {
+				message := "You can't see this list of another user"
+				return c.JSON(http.StatusForbidden, &rest.Response{
+					HumanMessage: message,
+					Message:      message,
+					Status:       http.StatusForbidden,
+					Success:      false,
+				})
+			}
+			return next(c)
+		}
+	}
+}
+
 // SetPost is the middleware that checks if the required post, on the user board, exists.
 // If it exists, set the "post" = *UserPost in the current context
 func SetPost() echo.MiddlewareFunc {
@@ -54,7 +72,7 @@ func SetPost() echo.MiddlewareFunc {
 			var e error
 			var pid uint64
 
-			if pid, e = strconv.ParseUint(c.Param("pid"), 10, 64); e != nil {
+			if pid, e = rest.ParseID(c.Param("pid")); e != nil {
 				if err := c.JSON(http.StatusBadRequest, &rest.Response{
 					HumanMessage: "Invalid post identifier specified",
 					Message:      e.Error(),
@@ -95,7 +113,7 @@ func SetComment() echo.MiddlewareFunc {
 
 			var cid uint64
 			var e error
-			if cid, e = strconv.ParseUint(c.Param("cid"), 10, 64); e != nil {
+			if cid, e = rest.ParseID(c.Param("cid")); e != nil {
 				if err := c.JSON(http.StatusBadRequest, &rest.Response{
 					HumanMessage: "Invalid comment identifier specified",
 					Message:      e.Error(),
@@ -150,7 +168,7 @@ func SetPm() echo.MiddlewareFunc {
 			// otherID is the ID of the second actor in the conversation
 			var otherID, pmID uint64
 			var e error
-			if otherID, e = strconv.ParseUint(c.Param("other"), 10, 64); e != nil {
+			if otherID, e = rest.ParseID(c.Param("other")); e != nil {
 				errstr := "invalid user identifier specified"
 				if err := c.JSON(http.StatusBadRequest, &rest.Response{
 					HumanMessage: errstr,
@@ -163,7 +181,7 @@ func SetPm() echo.MiddlewareFunc {
 				return e
 			}
 
-			if pmID, e = strconv.ParseUint(c.Param("pmid"), 10, 64); e != nil {
+			if pmID, e = rest.ParseID(c.Param("pmid")); e != nil {
 				errstr := "invalid PM identifier specified"
 				if err := c.JSON(http.StatusBadRequest, &rest.Response{
 					HumanMessage: errstr,

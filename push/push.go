@@ -29,6 +29,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/labstack/gommon/log"
 	"github.com/nerdzeu/nerdz-api/hub"
@@ -62,8 +63,10 @@ func NewSender(serviceAccountFile string) (*Sender, error) {
 	if err != nil {
 		return nil, err
 	}
+	client := conf.Client(context.Background())
+	client.Timeout = 30 * time.Second
 	return &Sender{
-		client:    conf.Client(context.Background()),
+		client:    client,
 		projectID: account.ProjectID,
 		endpoint:  "https://fcm.googleapis.com/v1/projects/" + account.ProjectID + "/messages:send",
 	}, nil

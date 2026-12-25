@@ -20,7 +20,6 @@ package project
 import (
 	"errors"
 	"net/http"
-	"strconv"
 
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/gommon/log"
@@ -54,7 +53,7 @@ func SetPost() echo.MiddlewareFunc {
 			var e error
 			var pid uint64
 
-			if pid, e = strconv.ParseUint(c.Param("pid"), 10, 64); e != nil {
+			if pid, e = rest.ParseID(c.Param("pid")); e != nil {
 				if err := c.JSON(http.StatusBadRequest, &rest.Response{
 					HumanMessage: "Invalid post identifier specified",
 					Message:      e.Error(),
@@ -95,7 +94,7 @@ func SetComment() echo.MiddlewareFunc {
 
 			var cid uint64
 			var e error
-			if cid, e = strconv.ParseUint(c.Param("cid"), 10, 64); e != nil {
+			if cid, e = rest.ParseID(c.Param("cid")); e != nil {
 				if err := c.JSON(http.StatusBadRequest, &rest.Response{
 					HumanMessage: "Invalid comment identifier specified",
 					Message:      e.Error(),

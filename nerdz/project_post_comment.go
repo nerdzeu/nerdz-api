@@ -152,8 +152,19 @@ func (comment *ProjectPostComment) IsEditable() bool {
 }
 
 // NumericOwners returns a slice of ids of the owner of the comment (the ones that can perform actions)
+// To is the id of the project, not of a user: its owner and its members are.
 func (comment *ProjectPostComment) NumericOwners() []uint64 {
-	return []uint64{comment.From, comment.To}
+	owners := []uint64{comment.From}
+	if project, err := NewProject(comment.To); err == nil {
+		owners = append(owners, project.NumericOwner())
+		owners = append(owners, project.NumericMembers()...)
+	}
+	return owners
+}
+
+// NumericEditors returns the ids of the users that can edit the comment: only its author
+func (comment *ProjectPostComment) NumericEditors() []uint64 {
+	return []uint64{comment.From}
 }
 
 // Owners returns a slice of *User representing the users who own the comment
@@ -168,7 +179,7 @@ func (comment *ProjectPostComment) Revisions() (modifications []string) {
 }
 
 // RevisionsNumber returns the number of the revisions
-func (comment *ProjectPostComment) RevisionsNumber() (count uint8) {
+func (comment *ProjectPostComment) RevisionsNumber() (count uint64) {
 	_ = Db().Model(ProjectPostCommentRevision{}).Where(&ProjectPostCommentRevision{Hcid: comment.Hcid}).Count(&count)
 	return
 }

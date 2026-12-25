@@ -300,10 +300,10 @@ type PostTO struct {
 	FromInfo       *InfoTO   `json:"from"`
 	ToInfo         *InfoTO   `json:"to"`
 	Rate           int       `json:"rate"`
-	RevisionsCount uint8     `json:"revisions"`
+	RevisionsCount uint64    `json:"revisions"`
 	CommentsCount  uint64    `json:"comments"`
-	BookmarksCount uint8     `json:"bookmarkers"`
-	LurkersCount   uint8     `json:"lurkers"`
+	BookmarksCount uint64    `json:"bookmarkers"`
+	LurkersCount   uint64    `json:"lurkers"`
 	URL            string    `json:"url"`
 	Timestamp      int64     `json:"timestamp"`
 	Type           boardType `json:"type"`
@@ -406,7 +406,7 @@ type UserPostCommentTO struct {
 	// Reactions are the reactions to the comment, the ones used first before
 	Reactions []*ReactionCountTO `json:"reactions"`
 	// RevisionsCount is the number of the earlier versions: the comment was edited
-	RevisionsCount uint8 `json:"revisions"`
+	RevisionsCount uint64 `json:"revisions"`
 }
 
 // Original returns the original object of the TO
@@ -642,7 +642,7 @@ type ProjectPostCommentTO struct {
 	// Reactions are the reactions to the comment, the ones used first before
 	Reactions []*ReactionCountTO `json:"reactions"`
 	// RevisionsCount is the number of the earlier versions: the comment was edited
-	RevisionsCount uint8 `json:"revisions"`
+	RevisionsCount uint64 `json:"revisions"`
 }
 
 // Original returns the original object of the TO

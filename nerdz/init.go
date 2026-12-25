@@ -58,8 +58,9 @@ func init() {
 		panic(fmt.Sprintf("Got error when connect database: '%v'\n", err))
 	}
 
-	logger := log.New(os.Stdout, "query-logger: ", log.LUTC)
-	Db().Log(logger)
+	if Configuration.EnableLog {
+		Db().Log(log.New(os.Stdout, "query-logger: ", log.LUTC))
+	}
 }
 
 // Db returns the *igor.Database

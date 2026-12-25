@@ -69,10 +69,8 @@ func Init(enableLog bool) *echo.Echo {
 	authConfig.AllowedAccessTypes = osin.AllowedAccessType{
 		osin.AUTHORIZATION_CODE,
 		osin.REFRESH_TOKEN,
-		osin.PASSWORD,
-		osin.CLIENT_CREDENTIALS,
 	}
-	authConfig.AllowGetAccessRequest = true
+	authConfig.AllowGetAccessRequest = false
 	authConfig.AllowClientSecretInParams = true
 
 	// Create the storage for osin (where to save oauth infos)
@@ -90,9 +88,9 @@ func Init(enableLog bool) *echo.Echo {
 	***************************************************************************/
 	o := basePath.Group("/oauth2")
 	o.GET("/authorize", oauth2.Authorize())
-	o.POST("/authorize", oauth2.Authorize())
-	o.GET("/token", oauth2.Token())
+	// GET only: osin prefers the parameters of the body, and the approval is checked on the query
 	o.POST("/token", oauth2.Token())
+	o.POST("/revoke", oauth2.Revoke())
 	o.GET("/info", oauth2.Info())
 
 	/**************************************************************************
@@ -105,10 +103,10 @@ func Init(enableLog bool) *echo.Echo {
 	usersG.GET("/:id", user.Info())
 	usersG.GET("/:id/friends", user.Friends())
 	usersG.GET("/:id/followers", user.Followers())
-	usersG.GET("/:id/whitelist", user.Whitelist())
-	usersG.GET("/:id/whitelisting", user.Whitelisting())
-	usersG.GET("/:id/blacklist", user.Blacklist())
-	usersG.GET("/:id/blacklisting", user.Blacklisting())
+	usersG.GET("/:id/whitelist", user.Whitelist(), user.OnlyMe())
+	usersG.GET("/:id/whitelisting", user.Whitelisting(), user.OnlyMe())
+	usersG.GET("/:id/blacklist", user.Blacklist(), user.OnlyMe())
+	usersG.GET("/:id/blacklisting", user.Blacklisting(), user.OnlyMe())
 	usersG.GET("/:id/following/users", user.UserFollowing())
 	usersG.GET("/:id/following/projects", user.ProjectFollowing())
 	usersG.GET("/:id/media", user.Media())

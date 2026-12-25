@@ -3,7 +3,7 @@ module github.com/nerdzeu/nerdz-api
 go 1.27.5
 
 require (
-	github.com/galeone/igor v1.0.13
+	github.com/galeone/igor v1.1.0
 	github.com/labstack/echo/v4 v4.16.6
 	github.com/labstack/gommon v0.5.0
 	github.com/lib/pq v1.12.3

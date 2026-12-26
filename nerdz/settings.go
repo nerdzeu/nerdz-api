@@ -44,7 +44,8 @@ type Settings struct {
 	Surname   string `json:"surname"`
 	BirthDate string `json:"birthDate"` // YYYY-MM-DD
 	Timezone  string `json:"timezone"`
-	// Lang is the language of the website, BoardLang the language of the posts the user writes
+	// Lang is the language of the posts the user writes, BoardLang the one of the menus and the
+	// texts of the website
 	Lang      string `json:"lang"`
 	BoardLang string `json:"boardLang"`
 	// Private hides the profile from the visitors that are not logged in

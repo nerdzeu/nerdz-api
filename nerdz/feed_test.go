@@ -92,10 +92,16 @@ func TestFeed(t *testing.T) {
 	const post = `INSERT INTO posts("from", "to", message, lang) VALUES ($1, $2, 'feed', 'en') RETURNING hpid`
 	const projectPost = `INSERT INTO groups_posts("from", "to", message, lang) VALUES ($1, $2, 'feed', 'en') RETURNING hpid`
 	onBoard := nerdz.PostRef{Kind: nerdz.UserKind, Hpid: insert(t, post, author, board)}
-	event(hub.FeedEvent{What: hub.FeedPost, Kind: nerdz.UserKind, Hpid: onBoard.Hpid})
+	event(hub.FeedEvent{What: hub.FeedPost, Kind: nerdz.UserKind, Hpid: onBoard.Hpid, Board: board, From: author})
 	inProject := nerdz.PostRef{Kind: nerdz.ProjectKind, Hpid: insert(t, projectPost, author, project)}
-	event(hub.FeedEvent{What: hub.FeedPost, Kind: nerdz.ProjectKind, Hpid: inProject.Hpid})
+	event(hub.FeedEvent{What: hub.FeedPost, Kind: nerdz.ProjectKind, Hpid: inProject.Hpid, Board: project, From: author})
 
+	message := func(post nerdz.PostRef, from uint64) nerdz.FeedMessage {
+		if post.Kind == nerdz.ProjectKind {
+			return nerdz.FeedMessage{Kind: post.Kind, Board: project, From: from}
+		}
+		return nerdz.FeedMessage{Kind: post.Kind, Board: board, From: from}
+	}
 	inHome := func(post nerdz.PostRef) (ids []uint64) {
 		t.Helper()
 		kind := uint8(nerdz.UserPostID)
@@ -117,7 +123,7 @@ func TestFeed(t *testing.T) {
 	}
 	check := func(when string, post nerdz.PostRef, want ...uint64) {
 		t.Helper()
-		got := nerdz.PostReaders(post, users)
+		got := nerdz.PostReaders(message(post, author), users)
 		slices.Sort(got)
 		if home := inHome(post); !slices.Equal(got, home) {
 			t.Errorf("%s: the feed tells %v, the post is in the home of %v", when, got, home)
@@ -129,9 +135,9 @@ func TestFeed(t *testing.T) {
 	but := func(excluded ...uint64) []uint64 {
 		return slices.DeleteFunc(slices.Clone(users), func(u uint64) bool { return slices.Contains(excluded, u) })
 	}
-	comments := func(when string, post nerdz.PostRef, hcid uint64, want []uint64) {
+	comments := func(when string, post nerdz.PostRef, want []uint64) {
 		t.Helper()
-		got := nerdz.CommentReaders(post, hcid, users)
+		got := nerdz.CommentReaders(message(post, member), users)
 		slices.Sort(got)
 		if !slices.Equal(got, want) {
 			t.Errorf("%s: the feed tells %v of the comment, want %v", when, got, want)
@@ -142,17 +148,16 @@ func TestFeed(t *testing.T) {
 	check("hidden project", inProject, author, member)
 
 	comment := insert(t, `INSERT INTO comments("from", "to", hpid, message) VALUES ($1, $2, $3, 'one') RETURNING hcid`, member, board, onBoard.Hpid)
-	event(hub.FeedEvent{What: hub.FeedComment, Kind: nerdz.UserKind, Hpid: onBoard.Hpid, Hcid: comment})
+	event(hub.FeedEvent{What: hub.FeedComment, Kind: nerdz.UserKind, Hpid: onBoard.Hpid, Hcid: comment, Board: board, From: member})
 	projectComment := insert(t, `INSERT INTO groups_comments("from", "to", hpid, message) VALUES ($1, $2, $3, 'one') RETURNING hcid`, member, project, inProject.Hpid)
-	event(hub.FeedEvent{What: hub.FeedComment, Kind: nerdz.ProjectKind, Hpid: inProject.Hpid, Hcid: projectComment})
-	comments("no blacklist", onBoard, comment, users)
-	comments("hidden project", inProject, projectComment, []uint64{author, member})
-	comments("another post", nerdz.PostRef{Kind: nerdz.UserKind, Hpid: onBoard.Hpid + 1}, comment, nil)
+	event(hub.FeedEvent{What: hub.FeedComment, Kind: nerdz.ProjectKind, Hpid: inProject.Hpid, Hcid: projectComment, Board: project, From: member})
+	comments("no blacklist", onBoard, users)
+	comments("hidden project", inProject, []uint64{author, member})
 
 	// a longer comment is an event, a comment that stays the same is not
 	execute(t, `UPDATE comments SET message = message WHERE hcid = $1`, comment)
 	execute(t, `UPDATE comments SET message = 'one, two' WHERE hcid = $1`, comment)
-	event(hub.FeedEvent{What: hub.FeedComment, Kind: nerdz.UserKind, Hpid: onBoard.Hpid, Hcid: comment})
+	event(hub.FeedEvent{What: hub.FeedComment, Kind: nerdz.UserKind, Hpid: onBoard.Hpid, Hcid: comment, Board: board, From: member})
 
 	execute(t, `INSERT INTO blacklist("from", "to", motivation) VALUES ($1, $2, '')`, hater, author)
 	check("the author in the blacklist", onBoard, but(hater)...)
@@ -161,16 +166,34 @@ func TestFeed(t *testing.T) {
 	check("the board in the blacklist", onBoard, but(hater)...)
 	execute(t, `DELETE FROM blacklist`)
 	execute(t, `INSERT INTO blacklist("from", "to", motivation) VALUES ($1, $2, '')`, hater, member)
-	comments("the author of the comment in the blacklist", onBoard, comment, but(hater))
+	comments("the author of the comment in the blacklist", onBoard, but(hater))
 	execute(t, `DELETE FROM blacklist`)
 	execute(t, `INSERT INTO blacklist("from", "to", motivation) VALUES ($1, $2, '')`, board, hater)
-	comments("in the blacklist of the board", onBoard, comment, but(hater))
+	comments("in the blacklist of the board", onBoard, but(hater))
 	execute(t, `DELETE FROM blacklist`)
 
 	execute(t, `UPDATE groups SET visible = TRUE WHERE counter = $1`, project)
 	check("visible project", inProject, users...)
-	comments("visible project", inProject, projectComment, users)
-	if got := nerdz.PostReaders(onBoard, nil); len(got) != 0 {
+	comments("visible project", inProject, users)
+	if got := nerdz.PostReaders(message(onBoard, author), nil); len(got) != 0 {
 		t.Errorf("nobody asked, got %v", got)
 	}
+
+	// edited and deleted. What does not change is not an event; the comments deleted with their
+	// post are not either: the next event is the one of the project
+	execute(t, `UPDATE posts SET message = message WHERE hpid = $1`, onBoard.Hpid)
+	execute(t, `UPDATE posts SET message = 'edited' WHERE hpid = $1`, onBoard.Hpid)
+	event(hub.FeedEvent{What: hub.FeedPostEdit, Kind: nerdz.UserKind, Hpid: onBoard.Hpid, Board: board, From: author})
+	execute(t, `DELETE FROM comments WHERE hcid = $1`, comment)
+	event(hub.FeedEvent{What: hub.FeedCommentDelete, Kind: nerdz.UserKind, Hpid: onBoard.Hpid, Hcid: comment, Board: board, From: member})
+	last := insert(t, `INSERT INTO comments("from", "to", hpid, message) VALUES ($1, $2, $3, 'one') RETURNING hcid`, member, board, onBoard.Hpid)
+	event(hub.FeedEvent{What: hub.FeedComment, Kind: nerdz.UserKind, Hpid: onBoard.Hpid, Hcid: last, Board: board, From: member})
+	execute(t, `DELETE FROM posts WHERE hpid = $1`, onBoard.Hpid)
+	event(hub.FeedEvent{What: hub.FeedPostDelete, Kind: nerdz.UserKind, Hpid: onBoard.Hpid, Board: board, From: author})
+	execute(t, `UPDATE groups_posts SET message = 'edited' WHERE hpid = $1`, inProject.Hpid)
+	event(hub.FeedEvent{What: hub.FeedPostEdit, Kind: nerdz.ProjectKind, Hpid: inProject.Hpid, Board: project, From: author})
+	execute(t, `DELETE FROM groups_comments WHERE hcid = $1`, projectComment)
+	event(hub.FeedEvent{What: hub.FeedCommentDelete, Kind: nerdz.ProjectKind, Hpid: inProject.Hpid, Hcid: projectComment, Board: project, From: member})
+	execute(t, `DELETE FROM groups_posts WHERE hpid = $1`, inProject.Hpid)
+	event(hub.FeedEvent{What: hub.FeedPostDelete, Kind: nerdz.ProjectKind, Hpid: inProject.Hpid, Board: project, From: author})
 }

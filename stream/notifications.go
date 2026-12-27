@@ -215,10 +215,11 @@ func chooseProtocol(config *websocket.Config, _ *http.Request) error {
 // "nerdz.presence" (PresenceProtocol) gets the followed users that are online, with their devices,
 // at the start and whenever they change:
 // {"data": {"type": "presence", "online": [{"id": 1, "devices": ["mobile"]}]}}.
-// A client that offers "nerdz.feed" (FeedProtocol) is told of the new posts of its home, and of the new
-// comments on the posts it says it is watching, {"watch": [{"kind": "user", "hpid": 1}]}:
-// {"data": {"type": "feed", "what": "post", "kind": "user", "hpid": 1}} and
-// {"data": {"type": "feed", "what": "comment", "kind": "user", "hpid": 1, "hcid": 2}}.
+// A client that offers "nerdz.feed" (FeedProtocol) is told of the posts of its home that are new,
+// edited or deleted ("what": "post", "post_edit", "post_delete"), and of the comments ("comment",
+// new or changed, and "comment_delete") on the posts it says it is watching,
+// {"watch": [{"kind": "user", "hpid": 1}]}:
+// {"data": {"type": "feed", "what": "comment", "kind": "user", "hpid": 1, "hcid": 2, "board": 3}}.
 //
 //	Produces:
 //	- application/json

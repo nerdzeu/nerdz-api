@@ -23,7 +23,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/labstack/gommon/log"
 	"github.com/nerdzeu/nerdz-api/utils"
 )
 
@@ -226,9 +225,7 @@ func (post *UserPost) Comments(options CommentlistOptions) *[]ExistingComment {
 		// nothing of the board of a blacklisted user
 		query = query.Where(`"to" NOT IN (SELECT "to" FROM blacklist WHERE "from" = ?)`, options.Viewer)
 	}
-	if err := query.Scan(&comments); err != nil {
-		log.Errorf("(UserPost::Comments) Error in query.Scan: %s", err)
-	}
+	logScan("UserPost::Comments", query.Scan(&comments))
 
 	comments = utils.ReverseSlice(comments).([]UserPostComment)
 

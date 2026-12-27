@@ -23,7 +23,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/labstack/gommon/log"
 	"github.com/nerdzeu/nerdz-api/utils"
 )
 
@@ -223,9 +222,7 @@ func (post *ProjectPost) Comments(options CommentlistOptions) *[]ExistingComment
 
 	query := Db().Model(ProjectPostComment{})
 	query = commentlistQueryBuilder(query, options).Where(&ProjectPostComment{Hpid: post.ID()})
-	if err := query.Scan(&comments); err != nil {
-		log.Errorf("(Postlist) Error in query.Scan: %s", err)
-	}
+	logScan("Postlist", query.Scan(&comments))
 
 	comments = utils.ReverseSlice(comments).([]ProjectPostComment)
 

@@ -65,7 +65,7 @@ func init() {
 	db.DB().SetMaxIdleConns(Configuration.DbMaxConnections)
 	db.DB().SetConnMaxIdleTime(5 * time.Minute)
 
-	if Configuration.EnableLog {
+	if Configuration.EnableQueryLog {
 		Db().Log(log.New(os.Stdout, "query-logger: ", log.LUTC))
 	}
 }

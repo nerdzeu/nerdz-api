@@ -18,6 +18,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 package nerdz
 
 import (
+	"database/sql"
+	"errors"
+
 	"github.com/labstack/gommon/log"
 	"github.com/nerdzeu/nerdz-api/utils"
 )
@@ -107,4 +110,12 @@ func AtMostComments(n uint64) uint8 {
 // AtMostPms returns a uint64 that's the number of pms to be retrieved
 func AtMostPms(n uint64) uint8 {
 	return uint8(utils.AtMost(n, MinPms, MaxPms))
+}
+
+// logScan logs the error of a query that reads a list, if any: igor returns sql.ErrNoRows when
+// there are no rows, and an empty list is not an error
+func logScan(what string, err error) {
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		log.Errorf("%s: %s", what, err)
+	}
 }

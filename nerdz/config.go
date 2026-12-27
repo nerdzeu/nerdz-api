@@ -44,7 +44,8 @@ type Config struct {
 	Languages        []string
 	Scopes           []string
 	Templates        map[uint8]string
-	EnableLog        bool   //optional: default: false
+	EnableLog        bool   //optional: default: false. The requests
+	EnableQueryLog   bool   //optional: default: false. Every query: only to debug, they are hundreds for a page
 	Port             uint16 // API port, optional -> default: 7536
 	Host             string
 	Scheme           string

@@ -29,7 +29,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/labstack/gommon/log"
 	"github.com/nerdzeu/nerdz-api/utils"
 )
 
@@ -282,9 +281,7 @@ func (user *User) ProjectHome(options PostlistOptions) *[]ProjectPost {
 	query = postlistQueryBuilder(query, options, user)
 
 	var projectPosts []ProjectPost
-	if err := query.Scan(&projectPosts); err != nil {
-		log.Errorf("(Postlist) Error in query.Scan: %s", err)
-	}
+	logScan("Postlist", query.Scan(&projectPosts))
 
 	return &projectPosts
 }
@@ -301,9 +298,7 @@ func (user *User) UserHome(options PostlistOptions) *[]UserPost {
 	query = postlistQueryBuilder(query, options, user)
 
 	var posts []UserPost
-	if err := query.Scan(&posts); err != nil {
-		log.Errorf("(UserHome) Error in query.Scan: %s", err)
-	}
+	logScan("UserHome", query.Scan(&posts))
 	return &posts
 }
 
@@ -344,9 +339,7 @@ func (user *User) Home(options PostlistOptions) *[]Message {
 	options.Model = message
 	query = postlistQueryBuilder(query, options, user) // handle following, followers, language, newer, older, between...
 	var posts []Message
-	if err := query.Scan(&posts); err != nil {
-		log.Errorf("(Home) Error in query.Scan: %s", err)
-	}
+	logScan("Home", query.Scan(&posts))
 	return &posts
 }
 
@@ -524,9 +517,7 @@ func (user *User) Postlist(options PostlistOptions) *[]ExistingPost {
 
 	var userPosts []UserPost
 	query = postlistQueryBuilder(query, options, user)
-	if err := query.Scan(&userPosts); err != nil {
-		log.Errorf("(User::Postlist) Error in query.Scan: %s", err)
-	}
+	logScan("User::Postlist", query.Scan(&userPosts))
 
 	var retPosts []ExistingPost
 	for _, p := range userPosts {

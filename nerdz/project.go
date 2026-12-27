@@ -19,8 +19,6 @@ package nerdz
 
 import (
 	"net/url"
-
-	"github.com/labstack/gommon/log"
 )
 
 // ProjectInfo is the struct that contains all the project's information
@@ -153,9 +151,7 @@ func (prj *Project) Postlist(options PostlistOptions) *[]ExistingPost {
 
 	options.Model = projectPost
 	query = postlistQueryBuilder(query, options)
-	if err := query.Scan(&posts); err != nil {
-		log.Errorf("(Postlist) Error in query.Scan: %s", err)
-	}
+	logScan("Postlist", query.Scan(&posts))
 
 	var retPosts []ExistingPost
 	for _, p := range posts {

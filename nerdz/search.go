@@ -143,7 +143,7 @@ func (user *User) SearchPosts(q string, options SearchOptions) []SearchResult {
 	query = postlistQueryBuilder(query, postlist, user)
 	var posts []Message
 	if err := query.Scan(&posts); err != nil {
-		log.Errorf("(SearchPosts) Error in query.Scan: %s", err)
+		logScan("SearchPosts", err)
 		return nil
 	}
 	results := make([]SearchResult, len(posts))

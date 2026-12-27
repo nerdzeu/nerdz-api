@@ -34,6 +34,15 @@ func HashToken(token string) string {
 	return hashedToken + hex.EncodeToString(sum[:])
 }
 
+// storedSecret returns what the database keeps of the secret of a client: its hash. The empty
+// one of a public client stays empty, and a hash is what it already is.
+func storedSecret(secret string) string {
+	if secret == "" || strings.HasPrefix(secret, hashedToken) {
+		return secret
+	}
+	return HashToken(secret)
+}
+
 // tokenKeys returns the values that find in the database the token a client sent: its hash and,
 // until 017_oauth2.sql hashes the tokens issued before, the token itself. A hash that a client
 // sends as if it were a token finds nothing.

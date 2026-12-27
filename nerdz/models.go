@@ -1496,6 +1496,7 @@ type OAuth2Client struct {
 	Name string `sql:"UNIQUE"`
 	// Secret is the unique secret associated with a client. It is empty for a public
 	// client (a native or browser app), which must use the authorization code flow with PKCE.
+	// The database keeps only its hash (ClientSecretMatches).
 	Secret string
 	// RedirectURI is the valid redirection URI associated with a client
 	RedirectURI string

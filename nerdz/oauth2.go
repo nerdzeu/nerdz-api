@@ -18,6 +18,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 package nerdz
 
 import (
+	"crypto/subtle"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -386,7 +387,17 @@ func (d *OAuth2Client) GetId() string {
 	return strconv.FormatUint(d.ID, 10)
 }
 
-// GetSecret returns the client secret
+// ClientSecretMatches implements osin.ClientSecretMatcher: tells whether secret, sent by who says to
+// be the client, is its own. The database keeps the hash (storedSecret) or, until
+// 021_client_secrets.sql hashes the ones issued before, the secret itself.
+func (d *OAuth2Client) ClientSecretMatches(secret string) bool {
+	if strings.HasPrefix(d.Secret, hashedToken) {
+		secret = HashToken(secret)
+	}
+	return subtle.ConstantTimeCompare([]byte(d.Secret), []byte(secret)) == 1
+}
+
+// GetSecret returns what the database keeps of the client secret: empty for a public client
 func (d *OAuth2Client) GetSecret() string {
 	return d.Secret
 }
@@ -418,7 +429,7 @@ func (s *OAuth2Storage) CreateClient(c osin.Client, name, scope string) (*OAuth2
 		Name:        name,
 		Scope:       scope,
 		RedirectURI: c.GetRedirectUri(),
-		Secret:      c.GetSecret(),
+		Secret:      storedSecret(c.GetSecret()),
 		UserID:      c.GetUserData().(uint64),
 	}
 
@@ -440,7 +451,7 @@ func (s *OAuth2Storage) UpdateClient(c osin.Client) (*OAuth2Client, error) {
 	client := OAuth2Client{
 		ID:          numericID,
 		RedirectURI: c.GetRedirectUri(),
-		Secret:      c.GetSecret(),
+		Secret:      storedSecret(c.GetSecret()),
 		UserID:      c.GetUserData().(uint64),
 	}
 

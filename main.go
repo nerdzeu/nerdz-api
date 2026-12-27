@@ -29,6 +29,7 @@ import (
 	"github.com/nerdzeu/nerdz-api/nerdz"
 	"github.com/nerdzeu/nerdz-api/push"
 	"github.com/nerdzeu/nerdz-api/router"
+	"github.com/nerdzeu/nerdz-api/stream"
 	"github.com/rs/cors"
 )
 
@@ -42,6 +43,7 @@ func main() {
 		log.Fatal(err)
 	}
 	push.Init(hub.Default())
+	stream.Init(hub.Default())
 
 	// Initialize routes
 	r := router.Init(nerdz.Configuration.EnableLog)

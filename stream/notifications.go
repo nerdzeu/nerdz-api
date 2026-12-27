@@ -107,6 +107,7 @@ type session struct {
 	device nerdz.Device // the one the user is online with
 	read   bool         // the client wants the read events
 	send   func(string) error
+	feed   <-chan string // the feed events; nil when the client doesn't want them
 
 	presence  bool // the client wants the presence events
 	following []uint64
@@ -138,6 +139,10 @@ func (s *session) run(events <-chan *hub.Event, closed <-chan struct{}, ping, ch
 				continue
 			}
 			if s.send(ev.Payload()) != nil {
+				return
+			}
+		case message := <-s.feed:
+			if s.send(message) != nil {
 				return
 			}
 		case <-ping:
@@ -210,6 +215,10 @@ func chooseProtocol(config *websocket.Config, _ *http.Request) error {
 // "nerdz.presence" (PresenceProtocol) gets the followed users that are online, with their devices,
 // at the start and whenever they change:
 // {"data": {"type": "presence", "online": [{"id": 1, "devices": ["mobile"]}]}}.
+// A client that offers "nerdz.feed" (FeedProtocol) is told of the new posts of its home, and of the new
+// comments on the posts it says it is watching, {"watch": [{"kind": "user", "hpid": 1}]}:
+// {"data": {"type": "feed", "what": "post", "kind": "user", "hpid": 1}} and
+// {"data": {"type": "feed", "what": "comment", "kind": "user", "hpid": 1, "hcid": 2}}.
 //
 //	Produces:
 //	- application/json
@@ -239,11 +248,21 @@ func Notifications() echo.HandlerFunc {
 			events, unsubscribe := hub.Default().Subscribe(s.user)
 			defer unsubscribe()
 
-			// the client is not expected to send anything: a read error means it went away
+			received := func(string) {}
+			if offers(c.Request(), FeedProtocol) {
+				follower, unfollow := defaultFeed.follow(s.user)
+				defer unfollow()
+				s.feed = follower.out
+				received = func(m string) { defaultFeed.receive(follower, m) }
+			}
+
+			// the client sends only the posts it watches: a read error means it went away
+			ws.MaxPayloadBytes = maxClientMessage
 			closed := make(chan struct{})
 			go func() {
 				var m string
 				for websocket.Message.Receive(ws, &m) == nil {
+					received(m)
 				}
 				close(closed)
 			}()

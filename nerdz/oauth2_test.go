@@ -19,6 +19,7 @@ package nerdz_test
 
 import (
 	"reflect"
+	"strconv"
 	"testing"
 
 	"github.com/nerdzeu/nerdz-api/nerdz"
@@ -58,6 +59,44 @@ func TestCreateApplication(t *testing.T) {
 
 	if client2, err = store.CreateClient(create2, "Application 2", "base:read,write"); err != nil {
 		t.Fatalf("unable to create application client2: %s\n", err.Error())
+	}
+}
+
+// The database keeps the hash of the secrets: the client has the secret, who reads the database
+// only a hash that opens nothing
+func TestClientSecret(t *testing.T) {
+	id := client1.ID
+	stored := func() (secret string) {
+		if err := nerdz.Db().DB().QueryRow(`SELECT secret FROM oauth2_clients WHERE id = $1`, id).Scan(&secret); err != nil {
+			t.Fatal(err)
+		}
+		return secret
+	}
+	matches := func(secret string) bool {
+		client, err := store.GetClient(strconv.FormatUint(id, 10))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return osin.CheckClientSecret(client, secret)
+	}
+	const secret = "very secrect value 1"
+	hash := nerdz.HashToken(secret)
+	if s := stored(); s != hash {
+		t.Errorf("the database has %q", s)
+	}
+	if !matches(secret) || matches(hash) || matches("") || matches("another") {
+		t.Error("only the secret opens")
+	}
+	// the ones issued before migration 021
+	defer execute(t, `UPDATE oauth2_clients SET secret = $1 WHERE id = $2`, hash, id)
+	execute(t, `UPDATE oauth2_clients SET secret = $1 WHERE id = $2`, secret, id)
+	if !matches(secret) || matches(hash) || matches("") {
+		t.Error("only the secret opens, when it is not hashed yet")
+	}
+	// a public client
+	execute(t, `UPDATE oauth2_clients SET secret = '' WHERE id = $1`, id)
+	if !matches("") || matches(secret) {
+		t.Error("a public client has no secret")
 	}
 }
 

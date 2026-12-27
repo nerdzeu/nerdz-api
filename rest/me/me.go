@@ -561,7 +561,7 @@ func Conversations() echo.HandlerFunc {
 			return errors.New(errstr)
 		}
 
-		var conversationsTO []*nerdz.ConversationTO
+		conversationsTO := make([]*nerdz.ConversationTO, 0, len(*conversations))
 		for _, c := range *conversations {
 			conversationsTO = append(conversationsTO, c.GetTO(me))
 		}

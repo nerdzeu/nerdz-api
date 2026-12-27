@@ -48,6 +48,16 @@ func TestMissingScope(t *testing.T) {
 	}
 }
 
+// who has no private messages gets an empty list, not an error
+func TestNoConversations(t *testing.T) {
+	res := GETRequest("/v1/me/pms", tokenFor(t, newUser(t, "no_pms")))
+	wantStatus(t, "no conversations", res, http.StatusOK)
+	var body struct{ Data json.RawMessage }
+	if err := json.Unmarshal(res.Body.Bytes(), &body); err != nil || string(body.Data) != "[]" {
+		t.Errorf("data: %s, %v", body.Data, err)
+	}
+}
+
 func TestListPages(t *testing.T) {
 	user := newUser(t, "page_user")
 	token := tokenFor(t, user)

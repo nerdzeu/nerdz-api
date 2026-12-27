@@ -35,6 +35,24 @@ import (
 // Channel is the PostgreSQL channel the notification trigger publishes on
 const Channel = "nerdz_notifications"
 
+// FeedChannel is the PostgreSQL channel of the new posts and comments (migration 019)
+const FeedChannel = "nerdz_feed"
+
+// What a FeedEvent is about
+const (
+	FeedPost    = "post"
+	FeedComment = "comment"
+)
+
+// FeedEvent says that there is a new post, or a new comment. It is for no user in particular: who
+// receives it finds who can see the message.
+type FeedEvent struct {
+	What string `json:"what"` // FeedPost or FeedComment
+	Kind string `json:"kind"` // of the post: "user" or "project"
+	Hpid uint64 `json:"hpid"`
+	Hcid uint64 `json:"hcid,omitempty"` // the comment
+}
+
 // Event is a notification for a user
 type Event struct {
 	To   uint64          `json:"to"`
@@ -51,6 +69,7 @@ type Hub struct {
 	mu       sync.RWMutex
 	subs     map[uint64]map[chan *Event]struct{}
 	handlers []func(*Event)
+	feed     []func(FeedEvent)
 }
 
 var defaultHub = &Hub{subs: make(map[uint64]map[chan *Event]struct{})}
@@ -67,8 +86,10 @@ func (h *Hub) Start(connectionString string) error {
 			log.Errorf("hub listener: %s", err)
 		}
 	})
-	if err := listener.Listen(Channel); err != nil {
-		return err
+	for _, channel := range []string{Channel, FeedChannel} {
+		if err := listener.Listen(channel); err != nil {
+			return err
+		}
 	}
 	go func() {
 		for {
@@ -77,12 +98,7 @@ func (h *Hub) Start(connectionString string) error {
 				if n == nil { // reconnected: events in between are lost, clients refresh their counters
 					continue
 				}
-				var ev Event
-				if err := json.Unmarshal([]byte(n.Extra), &ev); err != nil {
-					log.Errorf("hub: invalid payload %q: %s", n.Extra, err)
-					continue
-				}
-				h.Publish(&ev)
+				h.receive(n)
 			case <-time.After(90 * time.Second):
 				go func() {
 					if err := listener.Ping(); err != nil {
@@ -93,6 +109,41 @@ func (h *Hub) Start(connectionString string) error {
 		}
 	}()
 	return nil
+}
+
+// receive publishes what the database notified
+func (h *Hub) receive(n *pq.Notification) {
+	var err error
+	if n.Channel == FeedChannel {
+		var ev FeedEvent
+		if err = json.Unmarshal([]byte(n.Extra), &ev); err == nil {
+			h.PublishFeed(ev)
+		}
+	} else {
+		var ev Event
+		if err = json.Unmarshal([]byte(n.Extra), &ev); err == nil {
+			h.Publish(&ev)
+		}
+	}
+	if err != nil {
+		log.Errorf("hub: invalid payload %q: %s", n.Extra, err)
+	}
+}
+
+// PublishFeed delivers ev to the functions registered with OnFeed
+func (h *Hub) PublishFeed(ev FeedEvent) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	for _, f := range h.feed {
+		f(ev)
+	}
+}
+
+// OnFeed registers f, called for every feed event, in order: it must not block
+func (h *Hub) OnFeed(f func(FeedEvent)) {
+	h.mu.Lock()
+	h.feed = append(h.feed, f)
+	h.mu.Unlock()
 }
 
 // Publish delivers ev to the subscribers of ev.To and to the event handlers.

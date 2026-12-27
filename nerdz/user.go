@@ -470,6 +470,10 @@ func (user *User) Conversations() (*[]Conversation, error) {
 	) c
 	INNER JOIN pms p ON p.pmid = c.last
 	ORDER BY c.unread DESC, p."time" DESC`, user.ID(), user.ID(), user.ID(), user.ID()).Scan(&convList)
+	// no conversations is an empty list, not an error
+	if errors.Is(err, sql.ErrNoRows) {
+		err = nil
+	}
 	return &convList, err
 }
 

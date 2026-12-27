@@ -23,8 +23,8 @@ testdb_rev=0792506476c8563134b022c9d35bed5ec24493ac
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-curl -fsSL -o "$tmp/schema.sql" "https://raw.githubusercontent.com/nerdzeu/docker/$docker_rev/postgres/init/create/schema.pgsql"
-curl -fsSL -o "$tmp/testdb.sql" "https://raw.githubusercontent.com/nerdzeu/nerdz-test-db/$testdb_rev/testdb.sql"
+curl -fsSL --retry 5 --retry-connrefused -o "$tmp/schema.sql" "https://raw.githubusercontent.com/nerdzeu/docker/$docker_rev/postgres/init/create/schema.pgsql"
+curl -fsSL --retry 5 --retry-connrefused -o "$tmp/testdb.sql" "https://raw.githubusercontent.com/nerdzeu/nerdz-test-db/$testdb_rev/testdb.sql"
 
 psql() { command psql -v ON_ERROR_STOP=1 -q "$@"; }
 

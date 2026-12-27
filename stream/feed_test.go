@@ -35,8 +35,8 @@ func installReaders(t *testing.T, hidden uint64) (queries *int) {
 		*queries++
 		return slices.DeleteFunc(slices.Clone(users), func(u uint64) bool { return u == hidden })
 	}
-	postReaders = func(_ nerdz.PostRef, users []uint64) []uint64 { return see(users) }
-	commentReaders = func(_ nerdz.PostRef, _ uint64, users []uint64) []uint64 { return see(users) }
+	postReaders = func(_ nerdz.FeedMessage, users []uint64) []uint64 { return see(users) }
+	commentReaders = func(_ nerdz.FeedMessage, users []uint64) []uint64 { return see(users) }
 	return queries
 }
 
@@ -52,7 +52,7 @@ func next(c *follower) string {
 func TestFeedPosts(t *testing.T) {
 	queries := installReaders(t, 3)
 	f := newFeed()
-	post := hub.FeedEvent{What: hub.FeedPost, Kind: nerdz.UserKind, Hpid: 7}
+	post := hub.FeedEvent{What: hub.FeedPost, Kind: nerdz.UserKind, Hpid: 7, Board: 5, From: 6}
 	f.deliver(post)
 	if *queries != 0 {
 		t.Error("nobody is connected: the database was asked")
@@ -62,7 +62,7 @@ func TestFeedPosts(t *testing.T) {
 	two, _ := f.follow(2)
 	three, _ := f.follow(3)
 	f.deliver(post)
-	want := `{"data":{"type":"feed","what":"post","kind":"user","hpid":7}}`
+	want := `{"data":{"type":"feed","what":"post","kind":"user","hpid":7,"board":5}}`
 	for _, c := range []*follower{one, tab, two} {
 		if m := next(c); m != want {
 			t.Errorf("user %d got %q", c.user, m)
@@ -88,8 +88,8 @@ func TestFeedPosts(t *testing.T) {
 func TestFeedCommentsOnlyOfWatchedPosts(t *testing.T) {
 	installReaders(t, 3)
 	f := newFeed()
-	comment := hub.FeedEvent{What: hub.FeedComment, Kind: nerdz.ProjectKind, Hpid: 7, Hcid: 9}
-	want := `{"data":{"type":"feed","what":"comment","kind":"project","hpid":7,"hcid":9}}`
+	comment := hub.FeedEvent{What: hub.FeedComment, Kind: nerdz.ProjectKind, Hpid: 7, Hcid: 9, Board: 5, From: 6}
+	want := `{"data":{"type":"feed","what":"comment","kind":"project","hpid":7,"hcid":9,"board":5}}`
 	c, _ := f.follow(1)
 	hidden, _ := f.follow(3)
 	got := func(message string) string {
@@ -110,6 +110,17 @@ func TestFeedCommentsOnlyOfWatchedPosts(t *testing.T) {
 	}
 	if m := got(`{"watch":[{"kind":"project","hpid":7}]}`); m != want {
 		t.Errorf("watched, got %q", m)
+	}
+	// a deleted one too, for who watches; a deleted post for everyone
+	comment.What = hub.FeedCommentDelete
+	f.deliver(comment)
+	if m := next(c); m != strings.Replace(want, `"comment"`, `"comment_delete"`, 1) {
+		t.Errorf("deleted, got %q", m)
+	}
+	comment.What = hub.FeedComment
+	f.deliver(hub.FeedEvent{What: hub.FeedPostDelete, Kind: nerdz.UserKind, Hpid: 100, Board: 5, From: 6})
+	if m := next(c); m != `{"data":{"type":"feed","what":"post_delete","kind":"user","hpid":100,"board":5}}` {
+		t.Errorf("post deleted, got %q", m)
 	}
 	// not a list of posts: what was watched stays
 	for _, message := range []string{"", "hello", `{}`, `{"watch":3}`, `[]`} {

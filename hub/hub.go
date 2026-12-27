@@ -35,22 +35,27 @@ import (
 // Channel is the PostgreSQL channel the notification trigger publishes on
 const Channel = "nerdz_notifications"
 
-// FeedChannel is the PostgreSQL channel of the new posts and comments (migration 019)
+// FeedChannel is the PostgreSQL channel of the new posts and comments (migrations 019 and 020)
 const FeedChannel = "nerdz_feed"
 
 // What a FeedEvent is about
 const (
-	FeedPost    = "post"
-	FeedComment = "comment"
+	FeedPost          = "post" // a new one
+	FeedPostEdit      = "post_edit"
+	FeedPostDelete    = "post_delete"
+	FeedComment       = "comment" // a new one, or its text changed
+	FeedCommentDelete = "comment_delete"
 )
 
-// FeedEvent says that there is a new post, or a new comment. It is for no user in particular: who
+// FeedEvent says that a post or a comment is new, edited or deleted. It is for no user in particular: who
 // receives it finds who can see the message.
 type FeedEvent struct {
-	What string `json:"what"` // FeedPost or FeedComment
-	Kind string `json:"kind"` // of the post: "user" or "project"
-	Hpid uint64 `json:"hpid"`
-	Hcid uint64 `json:"hcid,omitempty"` // the comment
+	What  string `json:"what"` // FeedPost, ...
+	Kind  string `json:"kind"` // of the post: "user" or "project"
+	Hpid  uint64 `json:"hpid"`
+	Hcid  uint64 `json:"hcid,omitempty"` // the comment
+	Board uint64 `json:"board"`          // the user, or the project, whose board has the post
+	From  uint64 `json:"from,omitempty"` // the author of the post, or of the comment
 }
 
 // Event is a notification for a user

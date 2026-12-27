@@ -33,45 +33,48 @@ type PostRef struct {
 	Hpid uint64 `json:"hpid"`
 }
 
-// PostReaders returns the ones of users that see the post in their home: the conditions are the
-// ones of homeConditions, for many users at once.
-func PostReaders(post PostRef, users []uint64) []uint64 {
-	if len(users) == 0 {
-		return nil
-	}
-	kind := 1 // messages.type
-	if post.Kind == ProjectKind {
-		kind = 0
-	}
-	return directoryIDs(`SELECT u.id FROM unnest($1::bigint[]) AS u(id)
-        JOIN messages m ON m.type = $2 AND m.hpid = $3
-        WHERE NOT EXISTS (SELECT 1 FROM blacklist b WHERE b."from" = u.id
-            AND (b."to" = m."from" OR (m.type = 1 AND b."to" = m."to")))
-        AND (m.type = 1 OR EXISTS (SELECT 1 FROM groups g WHERE g.counter = m."to" AND g.visible)
-            OR EXISTS (SELECT 1 FROM groups_members gm WHERE gm."to" = m."to" AND gm."from" = u.id)
-            OR EXISTS (SELECT 1 FROM groups_owners go WHERE go."to" = m."to" AND go."from" = u.id))`,
-		pq.Array(signed(users)), kind, post.Hpid)
+// FeedMessage is a post, or a comment, as much as it takes to know who can see it: it may be
+// already deleted
+type FeedMessage struct {
+	Kind  string // UserKind or ProjectKind
+	Board uint64 // the user or the project
+	From  uint64 // the author
 }
 
-// CommentReaders returns the ones of users that see the comment hcid of the post: they can see its
-// board (User.CanSee), and the author of the comment is not in their blacklist.
-func CommentReaders(post PostRef, hcid uint64, users []uint64) []uint64 {
+// visibleProject: the user u.id can see the project $3
+const visibleProject = `(EXISTS (SELECT 1 FROM groups g WHERE g.counter = $3 AND g.visible)
+            OR EXISTS (SELECT 1 FROM groups_members gm WHERE gm."to" = $3 AND gm."from" = u.id)
+            OR EXISTS (SELECT 1 FROM groups_owners go WHERE go."to" = $3 AND go."from" = u.id))`
+
+// notBlacklisted: the author $2 is not in the blacklist of the user u.id
+const notBlacklisted = `NOT EXISTS (SELECT 1 FROM blacklist b WHERE b."from" = u.id AND b."to" = $2)`
+
+// PostReaders returns the ones of users that see the post in their home: the conditions are the
+// ones of homeConditions, for many users at once.
+func PostReaders(post FeedMessage, users []uint64) []uint64 {
+	if post.Kind == ProjectKind {
+		return feedReaders(post, users, visibleProject)
+	}
+	return feedReaders(post, users, `NOT EXISTS (SELECT 1 FROM blacklist b WHERE b."from" = u.id AND b."to" = $3)`)
+}
+
+// CommentReaders returns the ones of users that see the comment: they can see its board
+// (User.CanSee), and its author is not in their blacklist.
+func CommentReaders(comment FeedMessage, users []uint64) []uint64 {
+	if comment.Kind == ProjectKind {
+		return feedReaders(comment, users, visibleProject)
+	}
+	return feedReaders(comment, users, `NOT EXISTS (SELECT 1 FROM blacklist b WHERE b."from" = $3 AND b."to" = u.id)`)
+}
+
+// feedReaders returns the ones of users that don't have the author in their blacklist, and for
+// which the condition on the board ($3) is true
+func feedReaders(m FeedMessage, users []uint64, board string) []uint64 {
 	if len(users) == 0 {
 		return nil
 	}
-	query := `SELECT u.id FROM unnest($1::bigint[]) AS u(id)
-        JOIN comments c ON c.hpid = $2 AND c.hcid = $3
-        WHERE NOT EXISTS (SELECT 1 FROM blacklist b WHERE b."from" = u.id AND b."to" = c."from")
-        AND NOT EXISTS (SELECT 1 FROM blacklist b WHERE b."from" = c."to" AND b."to" = u.id)`
-	if post.Kind == ProjectKind {
-		query = `SELECT u.id FROM unnest($1::bigint[]) AS u(id)
-        JOIN groups_comments c ON c.hpid = $2 AND c.hcid = $3
-        WHERE NOT EXISTS (SELECT 1 FROM blacklist b WHERE b."from" = u.id AND b."to" = c."from")
-        AND (EXISTS (SELECT 1 FROM groups g WHERE g.counter = c."to" AND g.visible)
-            OR EXISTS (SELECT 1 FROM groups_members gm WHERE gm."to" = c."to" AND gm."from" = u.id)
-            OR EXISTS (SELECT 1 FROM groups_owners go WHERE go."to" = c."to" AND go."from" = u.id))`
-	}
-	return directoryIDs(query, pq.Array(signed(users)), post.Hpid, hcid)
+	return directoryIDs(`SELECT u.id FROM unnest($1::bigint[]) AS u(id) WHERE `+notBlacklisted+` AND `+board,
+		pq.Array(signed(users)), m.From, m.Board)
 }
 
 // signed converts ids to what pq.Array takes

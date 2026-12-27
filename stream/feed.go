@@ -25,13 +25,15 @@ import (
 	"github.com/nerdzeu/nerdz-api/nerdz"
 )
 
-// FeedProtocol, offered by a client among the subprotocols, asks for the feed events: there is a
-// new post in the home of the user, or a new comment (or a longer one: the next comment of its
-// author is appended to it) on a post the client watches:
+// FeedProtocol, offered by a client among the subprotocols, asks for the feed events. There is a
+// new post in the home of the user ("post"), or one was edited ("post_edit") or deleted
+// ("post_delete"); on a post the client watches there is a new comment, or a comment changed (the
+// next comment of its author is appended to it) ("comment"), or was deleted ("comment_delete"):
 //
-//	{"data": {"type": "feed", "what": "post" | "comment", "kind": "user" | "project", "hpid": 1, "hcid": 2}}
+//	{"data": {"type": "feed", "what": "comment", "kind": "user" | "project", "hpid": 1, "hcid": 2, "board": 3}}
 //
-// They don't carry the message: the client asks for it as usual, with its own scopes. The client
+// board is the user, or the project, that has the post on its board. They don't carry the message:
+// the client asks for it as usual, with its own scopes, and ignores what it does not know. The client
 // says which posts it watches, the ones whose comments are on screen, with a message that
 // replaces the ones before: {"watch": [{"kind": "user" | "project", "hpid": 1}, ...]}. The server never
 // answers with it.
@@ -131,7 +133,7 @@ func (f *feed) interested(ev hub.FeedEvent) map[uint64][]*follower {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for c := range f.followers {
-		if ev.What == hub.FeedComment {
+		if isComment(ev) {
 			if _, ok := c.watched[post]; !ok {
 				continue
 			}
@@ -152,12 +154,12 @@ func (f *feed) deliver(ev hub.FeedEvent) {
 	for user := range interested {
 		users = append(users, user)
 	}
-	post := nerdz.PostRef{Kind: ev.Kind, Hpid: ev.Hpid}
+	m := nerdz.FeedMessage{Kind: ev.Kind, Board: ev.Board, From: ev.From}
 	var readers []uint64
-	if ev.What == hub.FeedComment {
-		readers = commentReaders(post, ev.Hcid, users)
+	if isComment(ev) {
+		readers = commentReaders(m, users)
 	} else {
-		readers = postReaders(post, users)
+		readers = postReaders(m, users)
 	}
 	message := feedMessage(ev)
 	for _, user := range readers {
@@ -170,7 +172,15 @@ func (f *feed) deliver(ev hub.FeedEvent) {
 	}
 }
 
+// isComment tells whether ev is about a comment: only who watches its post is told
+func isComment(ev hub.FeedEvent) bool {
+	return ev.What == hub.FeedComment || ev.What == hub.FeedCommentDelete
+}
+
+// feedMessage is what the clients get of ev: not the author, that is not for them to know when
+// the message is gone
 func feedMessage(ev hub.FeedEvent) string {
+	ev.From = 0
 	message, _ := json.Marshal(map[string]any{"data": struct {
 		Type string `json:"type"`
 		hub.FeedEvent

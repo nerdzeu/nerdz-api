@@ -18,6 +18,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 package rest
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
 	"net/http"
@@ -170,6 +171,19 @@ func UsersPage(c echo.Context, ids []uint64) []*UserInfo {
 // condition, so it would select any row.
 var ErrZeroID = errors.New("0 is not a valid identifier")
 
+// ErrNotFound is the error of a name that no user, or project, has
+var ErrNotFound = errors.New("not found")
+
+// LookupStatus returns the status of the answer to a lookup that failed with err: 404 when what the
+// request asks for does not exist (a client can forget it), 400 for anything else, as an identifier
+// that is not valid.
+func LookupStatus(err error) int {
+	if errors.Is(err, ErrNotFound) || errors.Is(err, sql.ErrNoRows) {
+		return http.StatusNotFound
+	}
+	return http.StatusBadRequest
+}
+
 // ParseID parses the numeric id param
 func ParseID(param string) (uint64, error) {
 	id, err := strconv.ParseUint(param, 10, 64)
@@ -205,11 +219,15 @@ func resolveID(param, query string) (uint64, error) {
 	// the names are stored, and answered, escaped: a client sends them as they are read, or as
 	// they were answered
 	for _, name := range []string{utils.EscapeHTML(param), param} {
-		if err := nerdz.Db().DB().QueryRow(query, name).Scan(&id); err == nil {
+		err := nerdz.Db().DB().QueryRow(query, name).Scan(&id)
+		if err == nil {
 			return id, nil
 		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return 0, err
+		}
 	}
-	return 0, fmt.Errorf("%s not found", param)
+	return 0, fmt.Errorf("%s %w", param, ErrNotFound)
 }
 
 // User extract "id" (a numeric id or a username) from the url parameter, parse it and returns
@@ -229,10 +247,11 @@ func findUser(userID string, c echo.Context, mustSee bool) (*nerdz.User, error) 
 	var id uint64
 	var err error
 	if id, err = resolveID(pathParam(c, userID), `SELECT counter FROM users WHERE lower(username) = lower($1)`); err != nil {
-		if e := c.JSON(http.StatusBadRequest, &Response{
+		status := LookupStatus(err)
+		if e := c.JSON(status, &Response{
 			HumanMessage: "Invalid user identifier specified",
 			Message:      err.Error(),
-			Status:       http.StatusBadRequest,
+			Status:       uint(status),
 			Success:      false,
 		}); e != nil {
 			log.Errorf("Error while writing response: %s", e.Error())
@@ -242,10 +261,11 @@ func findUser(userID string, c echo.Context, mustSee bool) (*nerdz.User, error) 
 
 	var user *nerdz.User
 	if user, err = nerdz.NewUser(id); err != nil {
-		if e := c.JSON(http.StatusBadRequest, &Response{
+		status := LookupStatus(err)
+		if e := c.JSON(status, &Response{
 			HumanMessage: "User does not exists",
 			Message:      err.Error(),
-			Status:       http.StatusBadRequest,
+			Status:       uint(status),
 			Success:      false,
 		}); e != nil {
 			log.Errorf("Error while writing response: %s", e.Error())
@@ -287,10 +307,11 @@ func findProject(projectID string, c echo.Context, mustSee bool) (*nerdz.Project
 	var id uint64
 	var e error
 	if id, e = resolveID(pathParam(c, projectID), `SELECT counter FROM groups WHERE lower(name) = lower($1)`); e != nil {
-		if err := c.JSON(http.StatusBadRequest, &Response{
+		status := LookupStatus(e)
+		if err := c.JSON(status, &Response{
 			HumanMessage: "Invalid project identifier specified",
 			Message:      e.Error(),
-			Status:       http.StatusBadRequest,
+			Status:       uint(status),
 			Success:      false,
 		}); err != nil {
 			log.Errorf("Error while writing response: %s", err.Error())
@@ -300,10 +321,11 @@ func findProject(projectID string, c echo.Context, mustSee bool) (*nerdz.Project
 
 	var project *nerdz.Project
 	if project, e = nerdz.NewProject(id); e != nil {
-		if err := c.JSON(http.StatusBadRequest, &Response{
+		status := LookupStatus(e)
+		if err := c.JSON(status, &Response{
 			HumanMessage: "Project does not exists",
 			Message:      e.Error(),
-			Status:       http.StatusBadRequest,
+			Status:       uint(status),
 			Success:      false,
 		}); err != nil {
 			log.Errorf("Error while writing response: %s", err.Error())

@@ -426,7 +426,7 @@ func TestProjectAdministration(t *testing.T) {
 	check(t, PUTRequest(endpoint, admin, `{"visible": true}`), http.StatusOK, &p)
 	check(t, DELETERequest(endpoint, mitchell), http.StatusForbidden, nil)
 	check(t, DELETERequest(endpoint, admin), http.StatusOK, nil)
-	check(t, GETRequest(endpoint, admin), http.StatusBadRequest, nil)
+	check(t, GETRequest(endpoint, admin), http.StatusNotFound, nil)
 
 	// at most 3 new projects a day
 	for i := 2; i <= 4; i++ {

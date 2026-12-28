@@ -289,8 +289,7 @@ func (post *UserPost) LurkersCount() (count uint64) {
 
 // URL returns the url of the post
 func (post *UserPost) URL() *url.URL {
-	return &url.URL{
-		Host: Configuration.NERDZHost,
-		Path: (post.Reference().(*User)).Username + "." + strconv.FormatUint(post.Pid, 10),
-	}
+	u := Configuration.NERDZURL()
+	u.Path = (post.Reference().(*User)).Username + "." + strconv.FormatUint(post.Pid, 10)
+	return u
 }

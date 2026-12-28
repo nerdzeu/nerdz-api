@@ -479,7 +479,8 @@ func (user *User) Conversations() (*[]Conversation, error) {
 
 // DeleteConversation deletes the conversation of user with other user
 func (user *User) DeleteConversation(other uint64) error {
-	return Db().Where(`("from" = ? AND "to" = ?) OR ("from" = ? AND "to" = ?)`, user.ID(), other, other, user.ID()).Delete(&Pm{})
+	_, err := Db().DB().Exec(`DELETE FROM `+Pm{}.TableName()+` WHERE ("from" = $1 AND "to" = $2) OR ("from" = $2 AND "to" = $1)`, user.ID(), other)
+	return err
 }
 
 //Implements Board interface

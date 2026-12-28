@@ -139,10 +139,8 @@ func (prj *Project) Postlist(options PostlistOptions) *[]ExistingPost {
 	var posts []ProjectPost
 	var projectPost ProjectPost
 	projectPosts := projectPost.TableName()
-	users := new(User).TableName()
 
 	query := Db().Model(projectPost).Order("hpid DESC").
-		Joins("JOIN "+users+" ON "+users+".counter = "+projectPosts+".to"). //PostListOptions.Language support
 		Where(`"to" = ?`, prj.ID())
 
 	if options.Viewer != 0 {

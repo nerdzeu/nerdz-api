@@ -58,7 +58,7 @@ func sf(in interface{}, c echo.Context) (interface{}, error) {
 					var found bool
 					for i := 0; i < Type.NumField(); i++ {
 						jsonTag := Type.Field(i).Tag.Get("json")
-						if strings.Split(jsonTag, ",")[0] == field {
+						if jsonTag != "" && strings.Split(jsonTag, ",")[0] == field {
 							ret[field] = value.Field(i).Interface()
 							found = true
 							break

@@ -158,6 +158,40 @@
                         "$ref": "#/responses/MeBlacklist"
                     }
                 }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "oauth": [
+                            "profile:write"
+                        ]
+                    }
+                ],
+                "description": "Deletes target user from the current user blacklist",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "blacklist"
+                ],
+                "operationId": "DeleteBlacklisted",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Target",
+                        "description": "a Target is the ID of the User referenced by the operation",
+                        "name": "target",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                }
             }
         },
         "/me/blacklisting": {
@@ -329,6 +363,39 @@
                         "$ref": "#/responses/MeFollowingProjects"
                     }
                 }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "oauth": [
+                            "following:write"
+                        ]
+                    }
+                ],
+                "description": "Deletes target project from the current user following list",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me"
+                ],
+                "operationId": "DeleteProjectFollowing",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Target",
+                        "description": "a Target is the ID of the User referenced by the operation",
+                        "name": "target",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                }
             }
         },
         "/me/following/users": {
@@ -415,19 +482,19 @@
                 "security": [
                     {
                         "oauth": [
-                            "profile:write"
+                            "following:write"
                         ]
                     }
                 ],
-                "description": "Deletes target user from the current user blacklist",
+                "description": "Deletes target user from the current user following list",
                 "consumes": [
                     "application/json"
                 ],
                 "tags": [
                     "me",
-                    "blacklist"
+                    "following"
                 ],
-                "operationId": "DeleteBlacklisted",
+                "operationId": "DeleteMeFollowing",
                 "parameters": [
                     {
                         "type": "integer",
@@ -496,7 +563,7 @@
                 "security": [
                     {
                         "oauth": [
-                            "profile:read"
+                            "messages:read"
                         ]
                     }
                 ],
@@ -523,7 +590,7 @@
                 "security": [
                     {
                         "oauth": [
-                            "profile:read"
+                            "pms:read"
                         ]
                     }
                 ],
@@ -550,7 +617,7 @@
                 "security": [
                     {
                         "oauth": [
-                            "profile:read"
+                            "pms:read"
                         ]
                     }
                 ],
@@ -921,6 +988,43 @@
                         "$ref": "#/responses/MePostsPid"
                     }
                 }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:write"
+                        ]
+                    }
+                ],
+                "description": "Delete the specified post on the board of the current user",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "post"
+                ],
+                "operationId": "DeleteMePost",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                }
             }
         },
         "/me/posts/{pid}/bookmarks": {
@@ -1223,7 +1327,7 @@
                     "me",
                     "post"
                 ],
-                "operationId": "DeleteMePost",
+                "operationId": "DeleteMePostComment",
                 "parameters": [
                     {
                         "type": "integer",
@@ -1820,6 +1924,40 @@
                 "responses": {
                     "default": {
                         "$ref": "#/responses/MeWhitelist"
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "oauth": [
+                            "profile:write"
+                        ]
+                    }
+                ],
+                "description": "Deletes target user from the current user whitelist",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "whitelist"
+                ],
+                "operationId": "DeleteWhitelisted",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Target",
+                        "description": "a Target is the ID of the User referenced by the operation",
+                        "name": "target",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
                     }
                 }
             }

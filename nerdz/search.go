@@ -61,9 +61,11 @@ func (user *User) SearchProjects(q string, n int) []*Project {
 	p := likePattern(q)
 	var ret []*Project
 	for _, project := range Projects(directoryIDs(`SELECT counter FROM groups
-        WHERE name ILIKE '%' || $1 || '%' OR description ILIKE '%' || $1 || '%'
+        WHERE (name ILIKE '%' || $1 || '%' OR description ILIKE '%' || $1 || '%')
+            AND (visible OR EXISTS (SELECT 1 FROM groups_owners WHERE "to" = groups.counter AND "from" = $4)
+                OR EXISTS (SELECT 1 FROM groups_members WHERE "to" = groups.counter AND "from" = $4))
         ORDER BY lower(name) = lower($2) DESC, name ILIKE $1 || '%' DESC, name ILIKE '%' || $1 || '%' DESC, name
-        LIMIT $3`, p, q, n)) {
+        LIMIT $3`, p, q, n, user.ID())) {
 		if user.CanSee(project) {
 			ret = append(ret, project)
 		}

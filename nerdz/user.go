@@ -488,7 +488,7 @@ func (user *User) DeleteConversation(other uint64) error {
 // Info returns a *info struct
 func (user *User) Info() *Info {
 	website, _ := url.Parse(user.Profile.Website)
-	boardURL, _ := url.Parse(Configuration.NERDZHost)
+	boardURL := Configuration.NERDZURL()
 	boardURL.Path = user.Username + "."
 
 	return &Info{

@@ -351,6 +351,12 @@ func Init(enableLog bool) *echo.Echo {
 	basePath.GET("/reactions", rest.ReactionImages(), authorization())
 
 	/**************************************************************************
+	* ROUTE /images
+	* Authorization required
+	***************************************************************************/
+	basePath.GET("/images/proxy", rest.ImageProxy(), authorization())
+
+	/**************************************************************************
 	* ROUTE /search
 	* Authorization required
 	***************************************************************************/

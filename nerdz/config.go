@@ -25,6 +25,7 @@ import (
 	"log"
 	"net/url"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -76,6 +77,13 @@ type Config struct {
 	// https://i.nerdz.eu: optional -> GET /users/{id}/media is always empty, and the profile
 	// pictures are the ones of Gravatar
 	MediaURL string
+	// CamoURL and CamoKey are the image proxy (nerdzeu/docker-camo) and the key that signs its
+	// addresses, the CAMO_KEY of the website, e.g. https://media.nerdz.eu/camo: optional -> GET
+	// /images/proxy answers only for the images that need no proxy
+	CamoURL string
+	CamoKey string
+	// the hosts whose images are not proxied: data/trusted-hosts.json of the website
+	trustedImageHosts []*regexp.Regexp
 }
 
 // Configuration represent the parsed configuration file
@@ -143,6 +151,11 @@ func initConfiguration(path string) error {
 			}
 			Configuration.Templates[uint8(tplNumber)] = string(byteName)
 		}
+	}
+
+	// without the list every image is proxied
+	if Configuration.trustedImageHosts, err = trustedHosts(Configuration.NERDZPath + trustedHostsFile); err != nil {
+		log.Println("The trusted image hosts: " + err.Error())
 	}
 
 	if Configuration.DbMaxConnections <= 0 {

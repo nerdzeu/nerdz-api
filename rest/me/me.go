@@ -1420,7 +1420,7 @@ func DeleteProjectFollowing() echo.HandlerFunc {
 		}
 		var target *nerdz.Project
 		var err error
-		if target, err = rest.Project("target", c); err != nil {
+		if target, err = rest.AnyProject("target", c); err != nil {
 			return err
 		}
 

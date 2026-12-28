@@ -274,6 +274,16 @@ func findUser(userID string, c echo.Context, mustSee bool) (*nerdz.User, error) 
 // the Project if the "me" (in the context) user is allowed to see it.
 // Otherwise returns an error
 func Project(projectID string, c echo.Context) (*nerdz.Project, error) {
+	return findProject(projectID, c, true)
+}
+
+// AnyProject is Project without the check that "me" can see it: to stop following a project
+// that has been hidden
+func AnyProject(projectID string, c echo.Context) (*nerdz.Project, error) {
+	return findProject(projectID, c, false)
+}
+
+func findProject(projectID string, c echo.Context, mustSee bool) (*nerdz.Project, error) {
 	var id uint64
 	var e error
 	if id, e = resolveID(pathParam(c, projectID), `SELECT counter FROM groups WHERE lower(name) = lower($1)`); e != nil {
@@ -302,7 +312,7 @@ func Project(projectID string, c echo.Context) (*nerdz.Project, error) {
 	}
 
 	me := c.Get("me").(*nerdz.User)
-	if !me.CanSee(project) {
+	if mustSee && !me.CanSee(project) {
 		message := "You can't see the required project"
 		if err := c.JSON(http.StatusForbidden, &Response{
 			HumanMessage: message,

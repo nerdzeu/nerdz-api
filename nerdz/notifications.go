@@ -166,7 +166,9 @@ FROM n
 LEFT JOIN users u ON u.counter = n.from_id
 LEFT JOIN groups g ON n.type LIKE 'project%' AND g.counter = n.board_id
 LEFT JOIN users bu ON n.type NOT LIKE 'project%' AND bu.counter = n.board_id
-WHERE ($2::timestamp IS NULL OR n."time" < $2)
+WHERE ($2::timestamp IS NULL OR n."time" < $2 AND NOT (n.type IN ('user_comment', 'project_comment')
+    -- the comments of a post are one notification: it was in the page of the newest
+    AND EXISTS (SELECT 1 FROM n AS newer WHERE newer.type = n.type AND newer.hpid = n.hpid AND newer."time" >= $2)))
 ORDER BY n."time" DESC
 LIMIT $3`
 

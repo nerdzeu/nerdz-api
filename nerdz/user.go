@@ -379,7 +379,7 @@ func (user *User) Vote(message existingMessage, vote int8) (Vote, error) {
 	case *UserPost:
 		dbVote := UserPostVote{Hpid: message.ID(), From: user.ID()}
 		if vote == 0 {
-			err = Db().Delete(&dbVote)
+			err = removeRelation(UserPostVote{}.TableName(), "hpid", user.ID(), message.ID())
 		} else {
 			if errors.Is(Db().Where(&dbVote).Scan(&dbVote), sql.ErrNoRows) {
 				dbVote.Vote = vote
@@ -394,7 +394,7 @@ func (user *User) Vote(message existingMessage, vote int8) (Vote, error) {
 	case *ProjectPost:
 		dbVote := ProjectPostVote{Hpid: message.ID(), From: user.ID()}
 		if vote == 0 {
-			err = Db().Delete(&dbVote)
+			err = removeRelation(ProjectPostVote{}.TableName(), "hpid", user.ID(), message.ID())
 		} else {
 			if errors.Is(Db().Where(&dbVote).Scan(&dbVote), sql.ErrNoRows) {
 				dbVote.Vote = vote
@@ -409,7 +409,7 @@ func (user *User) Vote(message existingMessage, vote int8) (Vote, error) {
 	case *UserPostComment:
 		dbVote := UserPostCommentVote{Hcid: message.Hcid, From: user.ID()}
 		if vote == 0 {
-			err = Db().Delete(&dbVote)
+			err = removeRelation(UserPostCommentVote{}.TableName(), "hcid", user.ID(), message.Hcid)
 		} else {
 			if errors.Is(Db().Where(&dbVote).Scan(&dbVote), sql.ErrNoRows) {
 				dbVote.Vote = vote
@@ -424,7 +424,7 @@ func (user *User) Vote(message existingMessage, vote int8) (Vote, error) {
 	case *ProjectPostComment:
 		dbVote := ProjectPostCommentVote{Hcid: message.Hcid, From: user.ID()}
 		if vote == 0 {
-			err = Db().Delete(&dbVote)
+			err = removeRelation(ProjectPostCommentVote{}.TableName(), "hcid", user.ID(), message.Hcid)
 		} else {
 			if errors.Is(Db().Where(&dbVote).Scan(&dbVote), sql.ErrNoRows) {
 				dbVote.Vote = vote
@@ -439,7 +439,7 @@ func (user *User) Vote(message existingMessage, vote int8) (Vote, error) {
 	case *Pm:
 		dbVote := PmVote{Pmid: message.Pmid, From: user.ID()}
 		if vote == 0 {
-			err = Db().Delete(&dbVote)
+			err = removeRelation(PmVote{}.TableName(), "pmid", user.ID(), message.Pmid)
 		} else {
 			if errors.Is(Db().Where(&dbVote).Scan(&dbVote), sql.ErrNoRows) {
 				dbVote.Vote = vote

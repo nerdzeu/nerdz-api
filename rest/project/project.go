@@ -1296,7 +1296,7 @@ func DeletePostUserLock() echo.HandlerFunc {
 		}
 		var target *nerdz.User
 		var err error
-		if target, err = rest.User("target", c); err != nil {
+		if target, err = rest.AnyUser("target", c); err != nil {
 			return err
 		}
 

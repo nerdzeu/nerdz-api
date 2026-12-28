@@ -166,21 +166,13 @@ func SetPm() echo.MiddlewareFunc {
 			// other is the owner of the pm list
 			other := c.Get("other").(*nerdz.User)
 			// otherID is the ID of the second actor in the conversation
-			var otherID, pmID uint64
-			var e error
-			if otherID, e = rest.ParseID(c.Param("other")); e != nil {
-				errstr := "invalid user identifier specified"
-				if err := c.JSON(http.StatusBadRequest, &rest.Response{
-					HumanMessage: errstr,
-					Message:      e.Error(),
-					Status:       http.StatusBadRequest,
-					Success:      false,
-				}); err != nil {
-					log.Errorf("Error while writing response: %s", err.Error())
-				}
+			correspondent, e := rest.AnyUser("other", c)
+			if e != nil {
 				return e
 			}
+			otherID := correspondent.ID()
 
+			var pmID uint64
 			if pmID, e = rest.ParseID(c.Param("pmid")); e != nil {
 				errstr := "invalid PM identifier specified"
 				if err := c.JSON(http.StatusBadRequest, &rest.Response{

@@ -119,7 +119,7 @@ func (prj *Project) ProjectInfo() *ProjectInfo {
 func (prj *Project) Info() *Info {
 	website, _ := url.Parse(prj.Website.String)
 	image, _ := url.Parse(prj.Photo.String)
-	boardURL, _ := url.Parse(Configuration.NERDZHost)
+	boardURL := Configuration.NERDZURL()
 	boardURL.Path = prj.Name + ":"
 
 	return &Info{
@@ -139,10 +139,8 @@ func (prj *Project) Postlist(options PostlistOptions) *[]ExistingPost {
 	var posts []ProjectPost
 	var projectPost ProjectPost
 	projectPosts := projectPost.TableName()
-	users := new(User).TableName()
 
 	query := Db().Model(projectPost).Order("hpid DESC").
-		Joins("JOIN "+users+" ON "+users+".counter = "+projectPosts+".to"). //PostListOptions.Language support
 		Where(`"to" = ?`, prj.ID())
 
 	if options.Viewer != 0 {

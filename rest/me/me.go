@@ -151,9 +151,9 @@ func DeletePostComment() echo.HandlerFunc {
 // DeletePost handles the request and deletes the post
 func DeletePost() echo.HandlerFunc {
 
-	// swagger:route DELETE /me/posts/{pid}/comments/{cid} me post DeleteMePost
+	// swagger:route DELETE /me/posts/{pid} me post DeleteMePost
 	//
-	// Delete the specified comment on the speficied user post
+	// Delete the specified post on the board of the current user
 	//
 	// Consumes:
 	// - application/json
@@ -162,7 +162,7 @@ func DeletePost() echo.HandlerFunc {
 	//	- application/json
 	//
 	//	Security:
-	//		oauth: profile_comments:write
+	//		oauth: profile_messages:write
 	//
 	//	Responses:
 	//		default: apiResponse
@@ -487,7 +487,7 @@ func Home() echo.HandlerFunc {
 	//	- application/json
 	//
 	//	Security:
-	//		oauth: profile:read
+	//		oauth: messages:read
 	//
 	//	Responses:
 	//		default: MeHome
@@ -536,7 +536,7 @@ func Conversations() echo.HandlerFunc {
 	//	- application/json
 	//
 	//	Security:
-	//		oauth: profile:read
+	//		oauth: pms:read
 	//
 	//	Responses:
 	//		default: MePms
@@ -582,7 +582,7 @@ func Conversation() echo.HandlerFunc {
 	//	- application/json
 	//
 	//	Security:
-	//		oauth: profile:read
+	//		oauth: pms:read
 	//
 	//	Responses:
 	//		default: MePmsOther
@@ -1401,7 +1401,7 @@ func NewProjectFollowing() echo.HandlerFunc {
 // DeleteProjectFollowing handles the request and deletes the target project from the current list following list
 func DeleteProjectFollowing() echo.HandlerFunc {
 
-	// swagger:route DELETE /me/following/users/{target} me DeleteProjectFollowing
+	// swagger:route DELETE /me/following/projects/{target} me DeleteProjectFollowing
 	//
 	// Deletes target project from the current user following list
 	//
@@ -1420,7 +1420,7 @@ func DeleteProjectFollowing() echo.HandlerFunc {
 		}
 		var target *nerdz.Project
 		var err error
-		if target, err = rest.Project("target", c); err != nil {
+		if target, err = rest.AnyProject("target", c); err != nil {
 			return err
 		}
 
@@ -1498,7 +1498,7 @@ func NewWhitelisted() echo.HandlerFunc {
 // DeleteWhitelisted handles the request and deletes the target user from the current user whitelist
 func DeleteWhitelisted() echo.HandlerFunc {
 
-	// swagger:route DELETE /me/following/users/{target} me whitelist DeleteWhitelisted
+	// swagger:route DELETE /me/whitelist/{target} me whitelist DeleteWhitelisted
 	//
 	// Deletes target user from the current user whitelist
 	//
@@ -1615,7 +1615,7 @@ func NewBlacklisted() echo.HandlerFunc {
 // DeleteBlacklisted handles the request and deletes the target user from the current user whitelist
 func DeleteBlacklisted() echo.HandlerFunc {
 
-	// swagger:route DELETE /me/following/users/{target} me blacklist DeleteBlacklisted
+	// swagger:route DELETE /me/blacklist/{target} me blacklist DeleteBlacklisted
 	//
 	// Deletes target user from the current user blacklist
 	//

@@ -139,7 +139,7 @@ func NewPost() echo.HandlerFunc {
 		// Read a rest.Message from the body request.
 		message := rest.NewMessage{}
 		if err := c.Bind(&message); err != nil {
-			return err
+			return rest.Fail(c, http.StatusBadRequest, err.Error())
 		}
 
 		// Create a nerdz.ProjectPost from the message
@@ -153,7 +153,7 @@ func NewPost() echo.HandlerFunc {
 		// Send it
 		me := c.Get("me").(*nerdz.User)
 		if err := me.Add(&post); err != nil {
-			return err
+			return rest.Fail(c, http.StatusBadRequest, err.Error())
 		}
 		// Extract the TO from the new post and return
 		// selected fields.
@@ -188,7 +188,7 @@ func DeletePost() echo.HandlerFunc {
 		post := c.Get("post").(*nerdz.ProjectPost)
 		me := c.Get("me").(*nerdz.User)
 		if err := me.Delete(post); err != nil {
-			return err
+			return rest.Fail(c, http.StatusBadRequest, err.Error())
 		}
 
 		errstr := "success"
@@ -232,7 +232,7 @@ func EditPost() echo.HandlerFunc {
 		// Read a rest.Message from the body request.
 		message := rest.NewMessage{}
 		if err := c.Bind(&message); err != nil {
-			return err
+			return rest.Fail(c, http.StatusBadRequest, err.Error())
 		}
 		post := c.Get("post").(*nerdz.ProjectPost)
 
@@ -245,7 +245,7 @@ func EditPost() echo.HandlerFunc {
 		// Edit
 		me := c.Get("me").(*nerdz.User)
 		if err := me.Edit(post); err != nil {
-			return err
+			return rest.Fail(c, http.StatusBadRequest, err.Error())
 		}
 
 		// Extract the TO from the post and return selected fields.
@@ -358,7 +358,7 @@ func NewPostComment() echo.HandlerFunc {
 		// Read a rest.Message from the body request.
 		message := rest.NewMessage{}
 		if err := c.Bind(&message); err != nil {
-			return err
+			return rest.Fail(c, http.StatusBadRequest, err.Error())
 		}
 
 		// Create a nerdz.ProjectPostComment from the message
@@ -372,7 +372,7 @@ func NewPostComment() echo.HandlerFunc {
 		// Send it
 		me := c.Get("me").(*nerdz.User)
 		if err := me.Add(&comment); err != nil {
-			return err
+			return rest.Fail(c, http.StatusBadRequest, err.Error())
 		}
 		// Extract the TO from the new post and return
 		// selected fields.
@@ -407,7 +407,7 @@ func EditPostComment() echo.HandlerFunc {
 		// Read a rest.Message from the body request.
 		message := rest.NewMessage{}
 		if err := c.Bind(&message); err != nil {
-			return err
+			return rest.Fail(c, http.StatusBadRequest, err.Error())
 		}
 		comment := c.Get("comment").(*nerdz.ProjectPostComment)
 
@@ -420,7 +420,7 @@ func EditPostComment() echo.HandlerFunc {
 		// Edit
 		me := c.Get("me").(*nerdz.User)
 		if err := me.Edit(comment); err != nil {
-			return err
+			return rest.Fail(c, http.StatusBadRequest, err.Error())
 		}
 
 		// Extract the TO from the comment and return selected fields.
@@ -456,7 +456,7 @@ func DeletePostComment() echo.HandlerFunc {
 		comment := c.Get("comment").(*nerdz.ProjectPostComment)
 		me := c.Get("me").(*nerdz.User)
 		if err := me.Delete(comment); err != nil {
-			return err
+			return rest.Fail(c, http.StatusBadRequest, err.Error())
 		}
 
 		errstr := "success"
@@ -1296,7 +1296,7 @@ func DeletePostUserLock() echo.HandlerFunc {
 		}
 		var target *nerdz.User
 		var err error
-		if target, err = rest.User("target", c); err != nil {
+		if target, err = rest.AnyUser("target", c); err != nil {
 			return err
 		}
 

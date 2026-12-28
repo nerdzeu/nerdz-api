@@ -197,7 +197,7 @@ func DeleteMember() echo.HandlerFunc {
 		if !rest.IsGranted("projects:write", c) {
 			return rest.InvalidScopeResponse("projects:write", c)
 		}
-		target, err := rest.User("target", c)
+		target, err := rest.AnyUser("target", c)
 		if err != nil {
 			return err
 		}

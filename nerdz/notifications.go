@@ -166,7 +166,9 @@ FROM n
 LEFT JOIN users u ON u.counter = n.from_id
 LEFT JOIN groups g ON n.type LIKE 'project%' AND g.counter = n.board_id
 LEFT JOIN users bu ON n.type NOT LIKE 'project%' AND bu.counter = n.board_id
-WHERE ($2::timestamp IS NULL OR n."time" < $2)
+WHERE ($2::timestamp IS NULL OR n."time" < $2 AND NOT (n.type IN ('user_comment', 'project_comment')
+    -- the comments of a post are one notification: it was in the page of the newest
+    AND EXISTS (SELECT 1 FROM n AS newer WHERE newer.type = n.type AND newer.hpid = n.hpid AND newer."time" >= $2)))
 ORDER BY n."time" DESC
 LIMIT $3`
 
@@ -250,9 +252,10 @@ func (user *User) setPreview(n *NotificationTO) error {
 	var err error
 	switch n.Type {
 	case NotificationUserComment, NotificationProjectComment:
-		// the newest comment that is not the user's
+		// the newest comment that is not the user's, nor of who is in their blacklist
 		err = Db().DB().QueryRow(`SELECT c.message, u.username FROM `+comments+` c JOIN users u ON u.counter = c."from"
-            WHERE c.hpid = $1 AND c."from" <> $2 ORDER BY c.hcid DESC LIMIT 1`, n.Hpid, user.ID()).Scan(&message, &author)
+            WHERE c.hpid = $1 AND c."from" <> $2
+            AND c."from" NOT IN (SELECT "to" FROM blacklist WHERE "from" = $2) ORDER BY c.hcid DESC LIMIT 1`, n.Hpid, user.ID()).Scan(&message, &author)
 	case NotificationUserPost, NotificationProjectPost:
 		err = Db().DB().QueryRow(`SELECT message FROM `+posts+` WHERE hpid = $1`, n.Hpid).Scan(&message)
 	case NotificationUserMention, NotificationProjectMention:

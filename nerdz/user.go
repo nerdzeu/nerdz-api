@@ -379,7 +379,7 @@ func (user *User) Vote(message existingMessage, vote int8) (Vote, error) {
 	case *UserPost:
 		dbVote := UserPostVote{Hpid: message.ID(), From: user.ID()}
 		if vote == 0 {
-			err = Db().Delete(&dbVote)
+			err = removeRelation(UserPostVote{}.TableName(), "hpid", user.ID(), message.ID())
 		} else {
 			if errors.Is(Db().Where(&dbVote).Scan(&dbVote), sql.ErrNoRows) {
 				dbVote.Vote = vote
@@ -394,7 +394,7 @@ func (user *User) Vote(message existingMessage, vote int8) (Vote, error) {
 	case *ProjectPost:
 		dbVote := ProjectPostVote{Hpid: message.ID(), From: user.ID()}
 		if vote == 0 {
-			err = Db().Delete(&dbVote)
+			err = removeRelation(ProjectPostVote{}.TableName(), "hpid", user.ID(), message.ID())
 		} else {
 			if errors.Is(Db().Where(&dbVote).Scan(&dbVote), sql.ErrNoRows) {
 				dbVote.Vote = vote
@@ -409,7 +409,7 @@ func (user *User) Vote(message existingMessage, vote int8) (Vote, error) {
 	case *UserPostComment:
 		dbVote := UserPostCommentVote{Hcid: message.Hcid, From: user.ID()}
 		if vote == 0 {
-			err = Db().Delete(&dbVote)
+			err = removeRelation(UserPostCommentVote{}.TableName(), "hcid", user.ID(), message.Hcid)
 		} else {
 			if errors.Is(Db().Where(&dbVote).Scan(&dbVote), sql.ErrNoRows) {
 				dbVote.Vote = vote
@@ -424,7 +424,7 @@ func (user *User) Vote(message existingMessage, vote int8) (Vote, error) {
 	case *ProjectPostComment:
 		dbVote := ProjectPostCommentVote{Hcid: message.Hcid, From: user.ID()}
 		if vote == 0 {
-			err = Db().Delete(&dbVote)
+			err = removeRelation(ProjectPostCommentVote{}.TableName(), "hcid", user.ID(), message.Hcid)
 		} else {
 			if errors.Is(Db().Where(&dbVote).Scan(&dbVote), sql.ErrNoRows) {
 				dbVote.Vote = vote
@@ -439,7 +439,7 @@ func (user *User) Vote(message existingMessage, vote int8) (Vote, error) {
 	case *Pm:
 		dbVote := PmVote{Pmid: message.Pmid, From: user.ID()}
 		if vote == 0 {
-			err = Db().Delete(&dbVote)
+			err = removeRelation(PmVote{}.TableName(), "pmid", user.ID(), message.Pmid)
 		} else {
 			if errors.Is(Db().Where(&dbVote).Scan(&dbVote), sql.ErrNoRows) {
 				dbVote.Vote = vote
@@ -479,7 +479,8 @@ func (user *User) Conversations() (*[]Conversation, error) {
 
 // DeleteConversation deletes the conversation of user with other user
 func (user *User) DeleteConversation(other uint64) error {
-	return Db().Where(`("from" = ? AND "to" = ?) OR ("from" = ? AND "to" = ?)`, user.ID(), other, other, user.ID()).Delete(&Pm{})
+	_, err := Db().DB().Exec(`DELETE FROM `+Pm{}.TableName()+` WHERE ("from" = $1 AND "to" = $2) OR ("from" = $2 AND "to" = $1)`, user.ID(), other)
+	return err
 }
 
 //Implements Board interface
@@ -487,7 +488,7 @@ func (user *User) DeleteConversation(other uint64) error {
 // Info returns a *info struct
 func (user *User) Info() *Info {
 	website, _ := url.Parse(user.Profile.Website)
-	boardURL, _ := url.Parse(Configuration.NERDZHost)
+	boardURL := Configuration.NERDZURL()
 	boardURL.Path = user.Username + "."
 
 	return &Info{
@@ -737,7 +738,7 @@ func (user *User) UnwhitelistUser(other *User) error {
 	if other == nil {
 		return errors.New("other user should be a vaid user")
 	}
-	return Db().Where(&Whitelist{From: user.ID(), To: other.ID()}).Delete(Whitelist{})
+	return removeRelation(Whitelist{}.TableName(), "to", user.ID(), other.ID())
 }
 
 // BlacklistUser add other user to the user blacklist
@@ -753,7 +754,7 @@ func (user *User) UnblacklistUser(other *User) error {
 	if other == nil {
 		return errors.New("other user should be a vaid user")
 	}
-	return Db().Where(&Blacklist{From: user.ID(), To: other.ID()}).Delete(Blacklist{})
+	return removeRelation(Blacklist{}.TableName(), "to", user.ID(), other.ID())
 }
 
 // Unfollow delete a "follow" relationship between the current user
@@ -918,10 +919,11 @@ func (user *User) Unlock(post ExistingPost, users ...*User) error {
 	switch post := post.(type) {
 	case *UserPost:
 		if len(users) == 0 {
-			return Db().Where(&UserPostLock{User: user.ID(), Hpid: post.ID()}).Delete(UserPostLock{})
+			_, err := Db().DB().Exec(`DELETE FROM `+UserPostLock{}.TableName()+` WHERE "user" = $1 AND hpid = $2`, user.ID(), post.ID())
+			return err
 		}
 		for _, other := range users {
-			err := Db().Where(&UserPostUserLock{From: other.ID(), To: user.ID(), Hpid: post.ID()}).Delete(UserPostUserLock{})
+			_, err := Db().DB().Exec(`DELETE FROM `+UserPostUserLock{}.TableName()+` WHERE "from" = $1 AND "to" = $2 AND hpid = $3`, other.ID(), user.ID(), post.ID())
 			if err != nil {
 				return err
 			}
@@ -930,10 +932,11 @@ func (user *User) Unlock(post ExistingPost, users ...*User) error {
 
 	case *ProjectPost:
 		if len(users) == 0 {
-			return Db().Where(&ProjectPostLock{User: user.ID(), Hpid: post.ID()}).Delete(ProjectPostLock{})
+			_, err := Db().DB().Exec(`DELETE FROM `+ProjectPostLock{}.TableName()+` WHERE "user" = $1 AND hpid = $2`, user.ID(), post.ID())
+			return err
 		}
 		for _, other := range users {
-			err := Db().Where(&ProjectPostUserLock{From: other.ID(), To: user.ID(), Hpid: post.ID()}).Delete(ProjectPostUserLock{})
+			_, err := Db().DB().Exec(`DELETE FROM `+ProjectPostUserLock{}.TableName()+` WHERE "from" = $1 AND "to" = $2 AND hpid = $3`, other.ID(), user.ID(), post.ID())
 			if err != nil {
 				return err
 			}

@@ -69,10 +69,11 @@ func SetPost() echo.MiddlewareFunc {
 			var post *nerdz.ProjectPost
 
 			if post, e = nerdz.NewProjectPostWhere(&nerdz.ProjectPost{Post: nerdz.Post{To: projectID, Pid: pid}}); e != nil {
-				if err := c.JSON(http.StatusBadRequest, &rest.Response{
+				status := rest.LookupStatus(e)
+				if err := c.JSON(status, &rest.Response{
 					HumanMessage: "Required post does not exists",
 					Message:      e.Error(),
-					Status:       http.StatusBadRequest,
+					Status:       uint(status),
 					Success:      false,
 				}); err != nil {
 					log.Errorf("Error while writing response: %s", err.Error())
@@ -108,10 +109,11 @@ func SetComment() echo.MiddlewareFunc {
 
 			var comment *nerdz.ProjectPostComment
 			if comment, e = nerdz.NewProjectPostComment(cid); e != nil {
-				if err := c.JSON(http.StatusBadRequest, &rest.Response{
-					HumanMessage: "Invalid comment identifier specified",
+				status := rest.LookupStatus(e)
+				if err := c.JSON(status, &rest.Response{
+					HumanMessage: "Required comment does not exist",
 					Message:      e.Error(),
-					Status:       http.StatusBadRequest,
+					Status:       uint(status),
 					Success:      false,
 				}); err != nil {
 					log.Errorf("Error while writing response: %s", err.Error())

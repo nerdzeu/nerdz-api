@@ -88,10 +88,11 @@ func SetPost() echo.MiddlewareFunc {
 			var post *nerdz.UserPost
 
 			if post, e = nerdz.NewUserPostWhere(&nerdz.UserPost{Post: nerdz.Post{To: otherID, Pid: pid}}); e != nil {
-				if err := c.JSON(http.StatusBadRequest, &rest.Response{
+				status := rest.LookupStatus(e)
+				if err := c.JSON(status, &rest.Response{
 					HumanMessage: "Required post does not exists",
 					Message:      e.Error(),
-					Status:       http.StatusBadRequest,
+					Status:       uint(status),
 					Success:      false,
 				}); err != nil {
 					log.Errorf("Error while writing response: %s", err.Error())
@@ -127,10 +128,11 @@ func SetComment() echo.MiddlewareFunc {
 
 			var comment *nerdz.UserPostComment
 			if comment, e = nerdz.NewUserPostComment(cid); e != nil {
-				if err := c.JSON(http.StatusBadRequest, &rest.Response{
-					HumanMessage: "Invalid comment identifier specified",
+				status := rest.LookupStatus(e)
+				if err := c.JSON(status, &rest.Response{
+					HumanMessage: "Required comment does not exist",
 					Message:      e.Error(),
-					Status:       http.StatusBadRequest,
+					Status:       uint(status),
 					Success:      false,
 				}); err != nil {
 					log.Errorf("Error while writing response: %s", err.Error())
@@ -188,10 +190,11 @@ func SetPm() echo.MiddlewareFunc {
 
 			var pm *nerdz.Pm
 			if pm, e = nerdz.NewPm(pmID); e != nil {
-				if err := c.JSON(http.StatusBadRequest, &rest.Response{
+				status := rest.LookupStatus(e)
+				if err := c.JSON(status, &rest.Response{
 					HumanMessage: e.Error(),
 					Message:      e.Error(),
-					Status:       http.StatusBadRequest,
+					Status:       uint(status),
 					Success:      false,
 				}); err != nil {
 					log.Errorf("Error while writing response: %s", err.Error())

@@ -737,7 +737,7 @@ func (user *User) UnwhitelistUser(other *User) error {
 	if other == nil {
 		return errors.New("other user should be a vaid user")
 	}
-	return Db().Where(&Whitelist{From: user.ID(), To: other.ID()}).Delete(Whitelist{})
+	return removeRelation(Whitelist{}.TableName(), "to", user.ID(), other.ID())
 }
 
 // BlacklistUser add other user to the user blacklist
@@ -753,7 +753,7 @@ func (user *User) UnblacklistUser(other *User) error {
 	if other == nil {
 		return errors.New("other user should be a vaid user")
 	}
-	return Db().Where(&Blacklist{From: user.ID(), To: other.ID()}).Delete(Blacklist{})
+	return removeRelation(Blacklist{}.TableName(), "to", user.ID(), other.ID())
 }
 
 // Unfollow delete a "follow" relationship between the current user
@@ -918,10 +918,11 @@ func (user *User) Unlock(post ExistingPost, users ...*User) error {
 	switch post := post.(type) {
 	case *UserPost:
 		if len(users) == 0 {
-			return Db().Where(&UserPostLock{User: user.ID(), Hpid: post.ID()}).Delete(UserPostLock{})
+			_, err := Db().DB().Exec(`DELETE FROM `+UserPostLock{}.TableName()+` WHERE "user" = $1 AND hpid = $2`, user.ID(), post.ID())
+			return err
 		}
 		for _, other := range users {
-			err := Db().Where(&UserPostUserLock{From: other.ID(), To: user.ID(), Hpid: post.ID()}).Delete(UserPostUserLock{})
+			_, err := Db().DB().Exec(`DELETE FROM `+UserPostUserLock{}.TableName()+` WHERE "from" = $1 AND "to" = $2 AND hpid = $3`, other.ID(), user.ID(), post.ID())
 			if err != nil {
 				return err
 			}
@@ -930,10 +931,11 @@ func (user *User) Unlock(post ExistingPost, users ...*User) error {
 
 	case *ProjectPost:
 		if len(users) == 0 {
-			return Db().Where(&ProjectPostLock{User: user.ID(), Hpid: post.ID()}).Delete(ProjectPostLock{})
+			_, err := Db().DB().Exec(`DELETE FROM `+ProjectPostLock{}.TableName()+` WHERE "user" = $1 AND hpid = $2`, user.ID(), post.ID())
+			return err
 		}
 		for _, other := range users {
-			err := Db().Where(&ProjectPostUserLock{From: other.ID(), To: user.ID(), Hpid: post.ID()}).Delete(ProjectPostUserLock{})
+			_, err := Db().DB().Exec(`DELETE FROM `+ProjectPostUserLock{}.TableName()+` WHERE "from" = $1 AND "to" = $2 AND hpid = $3`, other.ID(), user.ID(), post.ID())
 			if err != nil {
 				return err
 			}

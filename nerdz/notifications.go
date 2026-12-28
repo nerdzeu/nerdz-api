@@ -250,9 +250,10 @@ func (user *User) setPreview(n *NotificationTO) error {
 	var err error
 	switch n.Type {
 	case NotificationUserComment, NotificationProjectComment:
-		// the newest comment that is not the user's
+		// the newest comment that is not the user's, nor of who is in their blacklist
 		err = Db().DB().QueryRow(`SELECT c.message, u.username FROM `+comments+` c JOIN users u ON u.counter = c."from"
-            WHERE c.hpid = $1 AND c."from" <> $2 ORDER BY c.hcid DESC LIMIT 1`, n.Hpid, user.ID()).Scan(&message, &author)
+            WHERE c.hpid = $1 AND c."from" <> $2
+            AND c."from" NOT IN (SELECT "to" FROM blacklist WHERE "from" = $2) ORDER BY c.hcid DESC LIMIT 1`, n.Hpid, user.ID()).Scan(&message, &author)
 	case NotificationUserPost, NotificationProjectPost:
 		err = Db().DB().QueryRow(`SELECT message FROM `+posts+` WHERE hpid = $1`, n.Hpid).Scan(&message)
 	case NotificationUserMention, NotificationProjectMention:

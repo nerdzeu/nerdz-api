@@ -336,6 +336,26 @@ func Followers() echo.HandlerFunc {
 	}
 }
 
+// Hashtags handles the request and returns the hashtags the current user uses the most
+func Hashtags() echo.HandlerFunc {
+
+	// swagger:route GET /me/hashtags me hashtags GetMeHashtags
+	//
+	// The hashtags the current user uses the most, as GET /users/{id}/hashtags
+	//
+	//	Produces:
+	//	- application/json
+	//
+	//	Security:
+	//		oauth: profile_messages:read
+	//
+	//	Responses:
+	//		default: apiResponse
+	return func(c echo.Context) error {
+		return user.Hashtags()(c)
+	}
+}
+
 // UserFollowing handles the request and returns the user following
 func UserFollowing() echo.HandlerFunc {
 

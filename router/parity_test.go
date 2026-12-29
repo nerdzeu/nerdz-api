@@ -508,6 +508,11 @@ func TestTrends(t *testing.T) {
 	defer DELETERequest(fmt.Sprintf("/v1/me/posts/%d", post.Pid), admin)
 
 	var trends struct {
+		Trending []struct {
+			Tag    string  `json:"tag"`
+			People int     `json:"people"`
+			Score  float64 `json:"score"`
+		} `json:"trending"`
 		Popular []struct {
 			Tag   string `json:"tag"`
 			Posts int    `json:"posts"`
@@ -528,6 +533,48 @@ func TestTrends(t *testing.T) {
 	}
 	if trends.Newest[0].Tag != "#BrandNewTag" {
 		t.Fatalf("newest: %+v", trends.Newest)
+	}
+	found := false
+	for _, trend := range trends.Trending {
+		found = found || trend.Tag == "#brandnewtag" && trend.People == 1 && trend.Score > 0.6
+	}
+	if !found {
+		t.Fatalf("trending: %+v", trends.Trending)
+	}
+}
+
+func TestHashtags(t *testing.T) {
+	admin := setUP().AccessToken
+	defer cleanUP()
+
+	var post postData
+	check(t, POSTRequest("/v1/me/posts", admin, `{"message": "one #MyOwnTag"}`), http.StatusOK, &post)
+	defer DELETERequest(fmt.Sprintf("/v1/me/posts/%d", post.Pid), admin)
+
+	var me struct {
+		Info struct {
+			ID uint64 `json:"id"`
+		} `json:"info"`
+	}
+	check(t, GETRequest("/v1/me", admin), http.StatusOK, &me)
+	for _, endpoint := range []string{"/v1/me/hashtags", fmt.Sprintf("/v1/users/%d/hashtags", me.Info.ID)} {
+		var hashtags, first []struct {
+			Tag       string `json:"tag"`
+			Posts     int    `json:"posts"`
+			Timestamp int64  `json:"timestamp"`
+		}
+		check(t, GETRequest(endpoint+"?n=50", admin), http.StatusOK, &hashtags)
+		found := false
+		for _, h := range hashtags {
+			found = found || h.Tag == "#myowntag" && h.Posts == 1 && h.Timestamp > 0
+		}
+		if !found {
+			t.Fatalf("%s: %+v", endpoint, hashtags)
+		}
+		check(t, GETRequest(endpoint+"?n=1", admin), http.StatusOK, &first)
+		if len(first) != 1 {
+			t.Fatalf("%s?n=1: %+v", endpoint, first)
+		}
 	}
 }
 

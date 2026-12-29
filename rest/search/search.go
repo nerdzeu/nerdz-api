@@ -188,13 +188,14 @@ func Posts() echo.HandlerFunc {
 	}
 }
 
-// Trends handles the request and returns the trends: the most used hashtags and the last used
+// Trends handles the request and returns the trends: the hashtags people talk about now, the most used and the last used
 func Trends() echo.HandlerFunc {
 
 	// swagger:route GET /search/trends search trends GetSearchTrends
 	//
-	// Returns the trends of the website: {"popular": the 10 most used hashtags, with the number of
-	// posts, "newest": the 10 last used hashtags, with the time}
+	// Returns the trends of the website: {"trending": up to 10 hashtags people talk about now, the
+	// best first, with the people and the score, "popular": the 10 most used hashtags ever, with the
+	// number of posts, "newest": the 10 last used hashtags, with the time}
 	//
 	//	Produces:
 	//	- application/json

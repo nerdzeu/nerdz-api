@@ -24,46 +24,62 @@ import (
 	"github.com/labstack/gommon/log"
 )
 
-// TrendTO is a hashtag of the trends: Posts is how many posts have it (popular trends), Time
-// when it was used last (newest trends)
+// TrendTO is a hashtag of the trends: People is how many people talked about it in the last year
+// and Score how much it is a trend now (trending), Posts is how many posts have it (popular), Time
+// when it was used last (newest)
 //
 // swagger:model
 type TrendTO struct {
 	Tag       string     `json:"tag"`
+	People    uint64     `json:"people,omitempty"`
+	Score     float64    `json:"score,omitempty"`
 	Posts     uint64     `json:"posts,omitempty"`
 	Time      *time.Time `json:"time,omitempty"`
 	Timestamp int64      `json:"timestamp,omitempty"`
 }
 
-// TrendsTO are the trends of the website: the most used hashtags and the last used ones
+// TrendsTO are the trends of the website: the hashtags people talk about now (the best first, it
+// can be empty), the most used ones ever and the last used ones
 //
 // swagger:model
 type TrendsTO struct {
-	Popular []*TrendTO `json:"popular"`
-	Newest  []*TrendTO `json:"newest"`
+	Trending []*TrendTO `json:"trending"`
+	Popular  []*TrendTO `json:"popular"`
+	Newest   []*TrendTO `json:"newest"`
 }
 
 const maxTrends = 10
 
-// Trends returns the hashtags the website shows as trends (class/Trend.class.php)
+// Trends returns the trends. The website shows the trending and the newest (class/Trend.class.php):
+// the function trends of the database (028_trends.sql) has the formula, for both.
 func Trends() (*TrendsTO, error) {
-	popular, err := trends(`SELECT lower(tag), COUNT(*) AS posts, NULL FROM posts_classification
-		GROUP BY lower(tag) ORDER BY posts DESC, lower(tag) LIMIT $1`)
+	trending, err := trends(`SELECT tag, people, score, 0, NULL FROM trends($1)`, maxTrends)
 	if err != nil {
 		return nil, err
 	}
-	newest, err := trends(`SELECT tag, 0, "time" FROM (
+	popular, err := trends(`SELECT lower(tag), 0, 0, COUNT(*) AS posts, NULL FROM posts_classification
+		GROUP BY lower(tag) ORDER BY posts DESC, lower(tag) LIMIT $1`, maxTrends)
+	if err != nil {
+		return nil, err
+	}
+	newest, err := trends(`SELECT tag, 0, 0, 0, "time" FROM (
 			SELECT DISTINCT ON (lower(tag)) tag, "time" FROM posts_classification ORDER BY lower(tag), "time" DESC
-		) AS t ORDER BY "time" DESC LIMIT $1`)
+		) AS t ORDER BY "time" DESC LIMIT $1`, maxTrends)
 	if err != nil {
 		return nil, err
 	}
-	return &TrendsTO{Popular: popular, Newest: newest}, nil
+	return &TrendsTO{Trending: trending, Popular: popular, Newest: newest}, nil
 }
 
-// trends runs query, that selects the tag, the number of posts and the time (or NULL)
-func trends(query string) ([]*TrendTO, error) {
-	rows, err := Db().DB().Query(query, maxTrends)
+// Hashtags returns the n hashtags the user used in the most posts, with the number of posts and the
+// last time. The ones of the hidden projects are not there.
+func (user *User) Hashtags(n int) ([]*TrendTO, error) {
+	return trends(`SELECT tag, 0, 0, posts, last FROM user_hashtags($1, false, $2)`, user.ID(), n)
+}
+
+// trends runs query, that selects the tag, the people, the score, the number of posts and the time (or NULL)
+func trends(query string, args ...any) ([]*TrendTO, error) {
+	rows, err := Db().DB().Query(query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +88,7 @@ func trends(query string) ([]*TrendTO, error) {
 	for rows.Next() {
 		var t TrendTO
 		var at sql.NullTime
-		if err = rows.Scan(&t.Tag, &t.Posts, &at); err != nil {
+		if err = rows.Scan(&t.Tag, &t.People, &t.Score, &t.Posts, &at); err != nil {
 			return nil, err
 		}
 		if at.Valid {

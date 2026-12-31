@@ -203,7 +203,8 @@ func chooseProtocol(config *websocket.Config, _ *http.Request) error {
 
 // swagger:route GET /stream/me/notifications stream me notifications GetStreamMeNotifications
 //
-// # Notifications is the route for the stream of notifications for the current user.
+// Returns the live streaming of notifications for the current user.
+//
 // This is a WEBSOCKET endpoint: every message is a JSON object {"data": {"type": ..., ...}}.
 // The server sends a {"data": {"type": "ping"}} message every 30 seconds, and closes the
 // connection when its access token expires or is revoked: the client reconnects with a new one.
@@ -226,6 +227,9 @@ func chooseProtocol(config *websocket.Config, _ *http.Request) error {
 //
 //	Security:
 //		oauth: notifications:read
+//
+//	Responses:
+//		default: apiResponse
 func Notifications() echo.HandlerFunc {
 	return func(c echo.Context) error {
 		accessData, ok := c.Get("accessData").(*osin.AccessData)

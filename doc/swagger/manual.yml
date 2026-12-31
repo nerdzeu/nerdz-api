@@ -17,7 +17,7 @@ swagger: "2.0"
 #                                  Security                                    #
 ################################################################################
 securityDefinitions:
-  oauth2_implicit:
+  oauth: # the name the comments in the source code use
     type: oauth2
     description: OAuth2 implicit flow
     flow: implicit

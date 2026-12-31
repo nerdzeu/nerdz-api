@@ -32,11 +32,11 @@
                 "security": [
                     {
                         "oauth": [
-                            "profile:read"
+                            "notifications:read"
                         ]
                     }
                 ],
-                "description": "This is a WEBSOCKET endpoint. You have to use a websocket client to connect to it",
+                "description": "This is a WEBSOCKET endpoint: every message is a JSON object {\"data\": {\"type\": ..., ...}}.\nThe server sends a {\"data\": {\"type\": \"ping\"}} message every 30 seconds, and closes the\nconnection when its access token expires or is revoked: the client reconnects with a new one.\nThe access token goes in the Authorization header, in the access_token parameter or, from a\nbrowser, as the subprotocol \"access_token.<token>\" offered together with \"nerdz\" (Protocol).\nA client that offers \"nerdz.online\" (OnlineProtocol) too keeps its user online while connected;\none that offers \"nerdz.read\" (ReadProtocol) gets the read events too. With \"nerdz.online\",\n\"nerdz.mobile\" or \"nerdz.desktop\" says the device the user is online with. A client that offers\n\"nerdz.presence\" (PresenceProtocol) gets the followed users that are online, with their devices,\nat the start and whenever they change:\n{\"data\": {\"type\": \"presence\", \"online\": [{\"id\": 1, \"devices\": [\"mobile\"]}]}}.\nA client that offers \"nerdz.feed\" (FeedProtocol) is told of the posts of its home that are new,\nedited or deleted (\"what\": \"post\", \"post_edit\", \"post_delete\"), and of the comments (\"comment\",\nnew or changed, and \"comment_delete\") on the posts it says it is watching,\n{\"watch\": [{\"kind\": \"user\", \"hpid\": 1}]}:\n{\"data\": {\"type\": \"feed\", \"what\": \"comment\", \"kind\": \"user\", \"hpid\": 1, \"hcid\": 2, \"board\": 3}}.",
                 "produces": [
                     "application/json"
                 ],
@@ -45,9 +45,13 @@
                     "me",
                     "notifications"
                 ],
-                "summary": "Returns the live streaming of notifications for the current user",
+                "summary": "Returns the live streaming of notifications for the current user.",
                 "responses": {
-                }
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "operationId": "GetStreamMeNotifications"
             }
         },
         "/me": {
@@ -2042,6 +2046,77 @@
                         "$ref": "#/responses/ProjectsId"
                     }
                 }
+            },
+            "put": {
+                "description": "Changes the project: only the fields present in the body, with the names of POST /projects\n(the name can't change). Only the owner can. Returns the project.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "project",
+                    "update"
+                ],
+                "operationId": "EditProject",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/ProjectsId"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "projects:write"
+                        ]
+                    }
+                ]
+            },
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "project",
+                    "delete"
+                ],
+                "summary": "Deletes the project with its posts. Only the owner can.",
+                "operationId": "DeleteProject",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "projects:write"
+                        ]
+                    }
+                ]
             }
         },
         "/projects/{id}/followers": {
@@ -5012,6 +5087,2564 @@
                     }
                 }
             }
+        },
+        "/images/proxy": {
+            "get": {
+                "description": "Where to load the image at the address in the parameter url from: always over https, and through\nthe image proxy of NERDZ, unless its host is trusted, so that the host does not see who looks at\nit. The answer for an address does not change: a client can keep it.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "images"
+                ],
+                "operationId": "GetImageProxy",
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/me/bookmarks": {
+            "get": {
+                "description": "Every element is {\"post\": Post, \"time\": <bookmark time>, \"timestamp\": <unix>}.\nQuery parameters: n (max 20), before (unix timestamp of the last bookmark received)",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "post"
+                ],
+                "summary": "Returns the posts bookmarked by the current user, the last bookmarked first.",
+                "operationId": "GetMeBookmarks",
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/me/devices": {
+            "post": {
+                "description": "or a UnifiedPush endpoint: {\"token\": \"https://...\", \"platform\": \"unifiedpush\", \"p256dh\": \"...\", \"auth\": \"...\"}\nwith the keys (base64url) that encrypt the messages for the app, as in a Web Push subscription;\na browser's Web Push subscription is the same with \"platform\": \"web\"",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "notifications"
+                ],
+                "summary": "Registers the push notification token of a device: {\"token\": \"...\", \"platform\": \"android\" | \"ios\"},",
+                "operationId": "PostMeDevices",
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "notifications:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/me/devices/vapid": {
+            "get": {
+                "description": "Returns the VAPID public key (base64url, uncompressed P-256 point) that the app gives to its\nUnifiedPush distributor: the distributor accepts only the messages signed by the API.\n404 when the UnifiedPush notifications are disabled.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "notifications"
+                ],
+                "operationId": "GetMeDevicesVapid",
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "notifications:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/me/devices/{token}": {
+            "delete": {
+                "description": "Removes the push notification token of a device",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "notifications"
+                ],
+                "operationId": "DeleteMeDevices",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-go-name": "Token",
+                        "description": "Token is the push notification token of the device",
+                        "name": "token",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "notifications:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/me/hashtags": {
+            "get": {
+                "description": "The hashtags the current user uses the most, as GET /users/{id}/hashtags",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "hashtags"
+                ],
+                "operationId": "GetMeHashtags",
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/me/media": {
+            "get": {
+                "description": "The files of the media host in the posts and comments of the user, as GET /users/{id}/media\nreturns them: what the others see of them (all of them: GET /v1/media of the media host)",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "media"
+                ],
+                "operationId": "GetMeMedia",
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/me/notifications": {
+            "get": {
+                "description": "Query parameters: n (max 100, default 30), before (unix timestamp), unread (if set, only unread)",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "notifications"
+                ],
+                "summary": "Returns the notifications of the current user, newest first.\nComments on the same post are grouped in a single notification.\nA reaction to a message of the user (user_reaction, project_reaction, pm_reaction) is one\nnotification for each user who reacted; user_votes and project_votes tell that the votes of\na post, or of its comment hcid, became votes, a multiple of 5: who voted is at .../votes.",
+                "operationId": "GetMeNotifications",
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "notifications:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/me/notifications/count": {
+            "get": {
+                "description": "Returns the number of unread notifications and of the conversations with unread messages",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "notifications"
+                ],
+                "operationId": "GetMeNotificationsCount",
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "notifications:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/me/notifications/read": {
+            "post": {
+                "description": "Marks the notifications as read: all of them, the ones of a post when the body is\n{\"hpid\": <hpid>, \"type\": \"user\" | \"project\"} (comments, the post, the mentions, the\nreactions and the votes are read together, as they lead to the same page), or one notification that is not about a\npost when the body is {\"type\": <notification type>, \"from\": <id>, \"to\": <id>}: from is\nthe follower, or who reacted to a private message, to the project. The answer is the new count.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "notifications"
+                ],
+                "operationId": "PostMeNotificationsRead",
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "notifications:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/me/pms/{other}/{pmid}/votes": {
+            "get": {
+                "description": "List the votes of the private message",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "pm",
+                    "votes"
+                ],
+                "operationId": "GetMePmVotes",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pmid",
+                        "description": "a PMID is the ID of the PM",
+                        "name": "pmid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Other",
+                        "description": "Other is the ID of the other user",
+                        "name": "other",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "pms:read"
+                        ]
+                    }
+                ]
+            },
+            "post": {
+                "description": "Votes the private message: 1, -1, or 0 to take the vote back",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "pm",
+                    "vote"
+                ],
+                "operationId": "NewMePmVote",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pmid",
+                        "description": "a PMID is the ID of the PM",
+                        "name": "pmid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Other",
+                        "description": "Other is the ID of the other user",
+                        "name": "other",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "pms:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/me/reports": {
+            "post": {
+                "description": "\"target\": the hpid of the post, the hcid of the comment, the id of the user or project, the pmid\nof the private message, \"project\": true for a post or comment in a project,\n\"reason\": \"child_safety\" | \"illegal\" | \"harassment\" | \"spam\" | \"other\", \"note\": optional text}.\nThe content must be visible to the user; a private message must be one of the user's.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "reports"
+                ],
+                "summary": "Reports content to the administrators: {\"kind\": \"post\" | \"comment\" | \"user\" | \"project\" | \"pm\",",
+                "operationId": "PostMeReports",
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/me/settings": {
+            "get": {
+                "description": "Returns the preferences of the current user (profile, account, privacy, language): the\nones PUT /me/settings changes. The text is plain, not escaped for HTML.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "settings"
+                ],
+                "operationId": "GetMeSettings",
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile:read"
+                        ]
+                    }
+                ]
+            },
+            "put": {
+                "description": "Changes the preferences of the current user: only the fields present in the body, with\nthe names of GET /me/settings. interests replaces the list. The username, the email and\nthe password change on the website. Returns the settings.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "settings"
+                ],
+                "operationId": "PutMeSettings",
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/projects": {
+            "post": {
+                "description": "\"website\", \"photo\", \"private\", \"open\", \"visible\"}. Visible defaults to true, private and open\nto false. Returns the project, as GET /projects/{id}.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "project",
+                    "create"
+                ],
+                "summary": "Creates a project owned by the current user: {\"name\", \"description\" (required), \"goal\",",
+                "operationId": "NewProject",
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/ProjectsId"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "projects:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/projects/{id}/members/{target}": {
+            "post": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "project",
+                    "members"
+                ],
+                "summary": "Makes the target user a member of the project. Only the owner can. Returns the members.",
+                "operationId": "NewProjectMember",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Target",
+                        "description": "a Target is the ID of the User referenced by the operation",
+                        "name": "target",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "projects:write"
+                        ]
+                    }
+                ]
+            },
+            "delete": {
+                "description": "Removes the target user from the members of the project. The owner can, or the member\nitself, that leaves the project. Returns the members.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "project",
+                    "members"
+                ],
+                "operationId": "DeleteProjectMember",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Target",
+                        "description": "a Target is the ID of the User referenced by the operation",
+                        "name": "target",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "projects:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/reactions": {
+            "get": {
+                "description": "The reactions everyone can use on posts, comments and private messages: the basic set, then the custom ones\nuploaded by the users (PUT /v1/media/reactions/{name}, on the media host).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "reactions"
+                ],
+                "operationId": "GetReactions",
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/search/posts": {
+            "get": {
+                "description": "their words match the words of q, in any language (full text search: \"a phrase\",\n-excluded, or), or they contain q as written, case ignored. Each post has in\nmatchedComments its comments that matched (at most 5, oldest first; empty when only the\npost matched). The comments of the users in the blacklist are not read.\nWhen q starts with # or the parameter hashtag is set, returns the posts tagged with q\n(a hashtag in a comment tags the post), matchedComments the comments with the hashtag.\norder: newest (default), the newest first, pagination like /me/home (older and\nolderType); or relevance, the best matches first, pagination with offset (n per page).\nHashtags are in the newest order only.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "search",
+                    "post"
+                ],
+                "summary": "Returns the posts (from profiles and projects) that match q, or whose comments match q:",
+                "operationId": "GetSearchPosts",
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "messages:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/search/projects": {
+            "get": {
+                "description": "Query parameters: q, n (max 50, default 20).\nWithout q, returns the list of all the projects: order is name (default) or newest\n(creation time); offset skips the first projects.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "search",
+                    "project"
+                ],
+                "summary": "Returns the projects whose name or description contains q.",
+                "operationId": "GetSearchProjects",
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "projects:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/search/trends": {
+            "get": {
+                "description": "Returns the trends of the website: {\"trending\": up to 10 hashtags people talk about now, the\nbest first, with the people and the score, \"popular\": the 10 most used hashtags ever, with the\nnumber of posts, \"newest\": the 10 last used hashtags, with the time}",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "search",
+                    "trends"
+                ],
+                "operationId": "GetSearchTrends",
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "messages:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/search/users": {
+            "get": {
+                "description": "Query parameters: q, n (max 50, default 20).\nWithout q, returns the list of all the users: order is name (default), newest\n(registration time) or last (the last seen first); offset skips the first users.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "search",
+                    "user"
+                ],
+                "summary": "Returns the users whose username starts with q, or whose name contains q.",
+                "operationId": "GetSearchUsers",
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/users/{id}/hashtags": {
+            "get": {
+                "description": "each with the number of posts and the last time. The ones of the hidden projects are not\nthere. The same as in the profile on the website. Query parameters: n (max 50, default 10).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users",
+                    "hashtags"
+                ],
+                "summary": "The hashtags the user used in the most posts, in the posts and in the comments they wrote:",
+                "operationId": "GetUserHashtags",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/users/{id}/media": {
+            "get": {
+                "description": "The user's files of the media host (nerdzeu/nerdz-media) that appear in the posts and\ncomments they wrote that the reader can read, each with the post it was last used in:\nwhat was only sent in a private message, or never used, is not there (the user's own\nfiles are listed by the media host, GET /v1/media). The same as the website's\nuser.media. Newest first. Query parameters: n (max 50, default 24), older (the id of\nthe last file of the previous page).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users",
+                    "media"
+                ],
+                "operationId": "GetUserMedia",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/me/pms/{other}/{pmid}/reactions": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "pm",
+                    "reactions"
+                ],
+                "summary": "Returns who reacted to a private message, and with what, the oldest first.",
+                "operationId": "GetMePmReactions",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pmid",
+                        "description": "a PMID is the ID of the PM",
+                        "name": "pmid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Other",
+                        "description": "Other is the ID of the other user",
+                        "name": "other",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "pms:read"
+                        ]
+                    }
+                ]
+            },
+            "post": {
+                "description": "A user can add more than one reaction, each once: adding it again changes nothing.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "pm",
+                    "reactions"
+                ],
+                "summary": "Adds a reaction of the current user to a private message, and returns it.",
+                "operationId": "NewMePmReaction",
+                "parameters": [
+                    {
+                        "name": "Body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/NewReaction"
+                        }
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pmid",
+                        "description": "a PMID is the ID of the PM",
+                        "name": "pmid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Other",
+                        "description": "Other is the ID of the other user",
+                        "name": "other",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "pms:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/me/pms/{other}/{pmid}/reactions/{reaction}": {
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "pm",
+                    "reactions"
+                ],
+                "summary": "Removes a reaction of the current user from a private message.",
+                "operationId": "DeleteMePmReaction",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-go-name": "Reaction",
+                        "description": "Reaction is the name of a reaction of GET /reactions",
+                        "name": "reaction",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pmid",
+                        "description": "a PMID is the ID of the PM",
+                        "name": "pmid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Other",
+                        "description": "Other is the ID of the other user",
+                        "name": "other",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "pms:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/me/posts/{pid}/close": {
+            "post": {
+                "description": "Nobody can comment a closed post. Only who can delete the post can close it.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "post"
+                ],
+                "summary": "Closes a post on the board of the current user, and returns it.",
+                "operationId": "CloseMePost",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:write"
+                        ]
+                    }
+                ]
+            },
+            "delete": {
+                "description": "Only who can delete the post can open it.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "post"
+                ],
+                "summary": "Opens again a post on the board of the current user that was closed, and returns it.",
+                "operationId": "OpenMePost",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/me/posts/{pid}/comments/{cid}/reactions": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "post",
+                    "comment",
+                    "reactions"
+                ],
+                "summary": "Returns who reacted to a comment to a post on the board of the current user, and with what, the oldest first.",
+                "operationId": "GetMePostCommentReactions",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Cid",
+                        "description": "a Cid is the Comment ID",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_comments:read"
+                        ]
+                    }
+                ]
+            },
+            "post": {
+                "description": "A user can add more than one reaction, each once: adding it again changes nothing.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "post",
+                    "comment",
+                    "reactions"
+                ],
+                "summary": "Adds a reaction of the current user to a comment to a post on the board of the current user, and returns it.",
+                "operationId": "NewMePostCommentReaction",
+                "parameters": [
+                    {
+                        "name": "Body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/NewReaction"
+                        }
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Cid",
+                        "description": "a Cid is the Comment ID",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_comments:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/me/posts/{pid}/comments/{cid}/reactions/{reaction}": {
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "post",
+                    "comment",
+                    "reactions"
+                ],
+                "summary": "Removes a reaction of the current user from a comment to a post on the board of the current user.",
+                "operationId": "DeleteMePostCommentReaction",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-go-name": "Reaction",
+                        "description": "Reaction is the name of a reaction of GET /reactions",
+                        "name": "reaction",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Cid",
+                        "description": "a Cid is the Comment ID",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_comments:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/me/posts/{pid}/comments/{cid}/revisions": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "post",
+                    "comment",
+                    "revisions"
+                ],
+                "summary": "Returns the earlier versions of a comment to a post on the board of the current user, the oldest first.",
+                "operationId": "GetMePostCommentRevisions",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Cid",
+                        "description": "a Cid is the Comment ID",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_comments:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/me/posts/{pid}/mutes": {
+            "get": {
+                "description": "They are added with POST /me/posts/{pid}/locks/{target}.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "post",
+                    "locks"
+                ],
+                "summary": "Returns the users whose comments on a post on the board of the current user do not notify the current user.",
+                "operationId": "GetMePostMutes",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/me/posts/{pid}/reactions": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "post",
+                    "reactions"
+                ],
+                "summary": "Returns who reacted to a post on the board of the current user, and with what, the oldest first.",
+                "operationId": "GetMePostReactions",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:read"
+                        ]
+                    }
+                ]
+            },
+            "post": {
+                "description": "A user can add more than one reaction, each once: adding it again changes nothing.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "post",
+                    "reactions"
+                ],
+                "summary": "Adds a reaction of the current user to a post on the board of the current user, and returns it.",
+                "operationId": "NewMePostReaction",
+                "parameters": [
+                    {
+                        "name": "Body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/NewReaction"
+                        }
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/me/posts/{pid}/reactions/{reaction}": {
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "post",
+                    "reactions"
+                ],
+                "summary": "Removes a reaction of the current user from a post on the board of the current user.",
+                "operationId": "DeleteMePostReaction",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-go-name": "Reaction",
+                        "description": "Reaction is the name of a reaction of GET /reactions",
+                        "name": "reaction",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/me/posts/{pid}/revisions": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "post",
+                    "revisions"
+                ],
+                "summary": "Returns the earlier versions of a post on the board of the current user, the oldest first.",
+                "operationId": "GetMePostRevisions",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/projects/{id}/posts/{pid}/close": {
+            "post": {
+                "description": "Nobody can comment a closed post. Only who can delete the post can close it.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "project",
+                    "post"
+                ],
+                "summary": "Closes a post of a project, and returns it.",
+                "operationId": "CloseProjectPost",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "project_messages:write"
+                        ]
+                    }
+                ]
+            },
+            "delete": {
+                "description": "Only who can delete the post can open it.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "project",
+                    "post"
+                ],
+                "summary": "Opens again a post of a project that was closed, and returns it.",
+                "operationId": "OpenProjectPost",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "project_messages:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/projects/{id}/posts/{pid}/comments/{cid}/reactions": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "project",
+                    "post",
+                    "comment",
+                    "reactions"
+                ],
+                "summary": "Returns who reacted to a comment to a post of a project, and with what, the oldest first.",
+                "operationId": "GetProjectPostCommentReactions",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Cid",
+                        "description": "a Cid is the Comment ID",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "project_comments:read"
+                        ]
+                    }
+                ]
+            },
+            "post": {
+                "description": "A user can add more than one reaction, each once: adding it again changes nothing.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "project",
+                    "post",
+                    "comment",
+                    "reactions"
+                ],
+                "summary": "Adds a reaction of the current user to a comment to a post of a project, and returns it.",
+                "operationId": "NewProjectPostCommentReaction",
+                "parameters": [
+                    {
+                        "name": "Body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/NewReaction"
+                        }
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Cid",
+                        "description": "a Cid is the Comment ID",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "project_comments:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/projects/{id}/posts/{pid}/comments/{cid}/reactions/{reaction}": {
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "project",
+                    "post",
+                    "comment",
+                    "reactions"
+                ],
+                "summary": "Removes a reaction of the current user from a comment to a post of a project.",
+                "operationId": "DeleteProjectPostCommentReaction",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-go-name": "Reaction",
+                        "description": "Reaction is the name of a reaction of GET /reactions",
+                        "name": "reaction",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Cid",
+                        "description": "a Cid is the Comment ID",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "project_comments:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/projects/{id}/posts/{pid}/comments/{cid}/revisions": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "project",
+                    "post",
+                    "comment",
+                    "revisions"
+                ],
+                "summary": "Returns the earlier versions of a comment to a post of a project, the oldest first.",
+                "operationId": "GetProjectPostCommentRevisions",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Cid",
+                        "description": "a Cid is the Comment ID",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "project_comments:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/projects/{id}/posts/{pid}/mutes": {
+            "get": {
+                "description": "They are added with POST /projects/{id}/posts/{pid}/locks/{target}.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "project",
+                    "post",
+                    "locks"
+                ],
+                "summary": "Returns the users whose comments on a post of a project do not notify the current user.",
+                "operationId": "GetProjectPostMutes",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "project_messages:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/projects/{id}/posts/{pid}/reactions": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "project",
+                    "post",
+                    "reactions"
+                ],
+                "summary": "Returns who reacted to a post of a project, and with what, the oldest first.",
+                "operationId": "GetProjectPostReactions",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "project_messages:read"
+                        ]
+                    }
+                ]
+            },
+            "post": {
+                "description": "A user can add more than one reaction, each once: adding it again changes nothing.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "project",
+                    "post",
+                    "reactions"
+                ],
+                "summary": "Adds a reaction of the current user to a post of a project, and returns it.",
+                "operationId": "NewProjectPostReaction",
+                "parameters": [
+                    {
+                        "name": "Body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/NewReaction"
+                        }
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "project_messages:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/projects/{id}/posts/{pid}/reactions/{reaction}": {
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "project",
+                    "post",
+                    "reactions"
+                ],
+                "summary": "Removes a reaction of the current user from a post of a project.",
+                "operationId": "DeleteProjectPostReaction",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-go-name": "Reaction",
+                        "description": "Reaction is the name of a reaction of GET /reactions",
+                        "name": "reaction",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "project_messages:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/projects/{id}/posts/{pid}/revisions": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "project",
+                    "post",
+                    "revisions"
+                ],
+                "summary": "Returns the earlier versions of a post of a project, the oldest first.",
+                "operationId": "GetProjectPostRevisions",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "project_messages:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/users/{id}/posts/{pid}/close": {
+            "post": {
+                "description": "Nobody can comment a closed post. Only who can delete the post can close it.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users",
+                    "post"
+                ],
+                "summary": "Closes a post on the board of a user, and returns it.",
+                "operationId": "CloseUserPost",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:write"
+                        ]
+                    }
+                ]
+            },
+            "delete": {
+                "description": "Only who can delete the post can open it.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users",
+                    "post"
+                ],
+                "summary": "Opens again a post on the board of a user that was closed, and returns it.",
+                "operationId": "OpenUserPost",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/users/{id}/posts/{pid}/comments/{cid}/reactions": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users",
+                    "post",
+                    "comment",
+                    "reactions"
+                ],
+                "summary": "Returns who reacted to a comment to a post on the board of a user, and with what, the oldest first.",
+                "operationId": "GetUserPostCommentReactions",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Cid",
+                        "description": "a Cid is the Comment ID",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_comments:read"
+                        ]
+                    }
+                ]
+            },
+            "post": {
+                "description": "A user can add more than one reaction, each once: adding it again changes nothing.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users",
+                    "post",
+                    "comment",
+                    "reactions"
+                ],
+                "summary": "Adds a reaction of the current user to a comment to a post on the board of a user, and returns it.",
+                "operationId": "NewUserPostCommentReaction",
+                "parameters": [
+                    {
+                        "name": "Body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/NewReaction"
+                        }
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Cid",
+                        "description": "a Cid is the Comment ID",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_comments:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/users/{id}/posts/{pid}/comments/{cid}/reactions/{reaction}": {
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users",
+                    "post",
+                    "comment",
+                    "reactions"
+                ],
+                "summary": "Removes a reaction of the current user from a comment to a post on the board of a user.",
+                "operationId": "DeleteUserPostCommentReaction",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-go-name": "Reaction",
+                        "description": "Reaction is the name of a reaction of GET /reactions",
+                        "name": "reaction",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Cid",
+                        "description": "a Cid is the Comment ID",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_comments:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/users/{id}/posts/{pid}/comments/{cid}/revisions": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users",
+                    "post",
+                    "comment",
+                    "revisions"
+                ],
+                "summary": "Returns the earlier versions of a comment to a post on the board of a user, the oldest first.",
+                "operationId": "GetUserPostCommentRevisions",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Cid",
+                        "description": "a Cid is the Comment ID",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_comments:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/users/{id}/posts/{pid}/mutes": {
+            "get": {
+                "description": "They are added with POST /users/{id}/posts/{pid}/locks/{target}.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users",
+                    "post",
+                    "locks"
+                ],
+                "summary": "Returns the users whose comments on a post on the board of a user do not notify the current user.",
+                "operationId": "GetUserPostMutes",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/users/{id}/posts/{pid}/reactions": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users",
+                    "post",
+                    "reactions"
+                ],
+                "summary": "Returns who reacted to a post on the board of a user, and with what, the oldest first.",
+                "operationId": "GetUserPostReactions",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:read"
+                        ]
+                    }
+                ]
+            },
+            "post": {
+                "description": "A user can add more than one reaction, each once: adding it again changes nothing.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users",
+                    "post",
+                    "reactions"
+                ],
+                "summary": "Adds a reaction of the current user to a post on the board of a user, and returns it.",
+                "operationId": "NewUserPostReaction",
+                "parameters": [
+                    {
+                        "name": "Body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/NewReaction"
+                        }
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/users/{id}/posts/{pid}/reactions/{reaction}": {
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users",
+                    "post",
+                    "reactions"
+                ],
+                "summary": "Removes a reaction of the current user from a post on the board of a user.",
+                "operationId": "DeleteUserPostReaction",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-go-name": "Reaction",
+                        "description": "Reaction is the name of a reaction of GET /reactions",
+                        "name": "reaction",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/users/{id}/posts/{pid}/revisions": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users",
+                    "post",
+                    "revisions"
+                ],
+                "summary": "Returns the earlier versions of a post on the board of a user, the oldest first.",
+                "operationId": "GetUserPostRevisions",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:read"
+                        ]
+                    }
+                ]
+            }
         }
     },
     "definitions": {
@@ -5110,10 +7743,9 @@
                     "x-go-name": "Birthday"
                 },
                 "devices": {
-                    "description": "Devices are the ones the user is online with: mobile, desktop, both, or none when it is not known",
                     "type": "array",
                     "items": {
-                        "type": "string"
+                        "$ref": "#/definitions/Device"
                     },
                     "x-go-name": "Devices"
                 },
@@ -5171,6 +7803,127 @@
             "description": "boardType represents a board type",
             "type": "string",
             "x-go-package": "github.com/nerdzeu/nerdz-api/nerdz"
+        },
+        "Device": {
+            "description": "Device is a kind of device a user is online with",
+            "type": "string",
+            "x-go-package": "github.com/nerdzeu/nerdz-api/nerdz"
+        },
+        "ProjectDetails": {
+            "description": "ProjectDetails are the information of a project shown on its page",
+            "type": "object",
+            "properties": {
+                "creationTime": {
+                    "type": "string",
+                    "format": "date-time",
+                    "x-go-name": "CreationTime"
+                },
+                "description": {
+                    "type": "string",
+                    "x-go-name": "Description"
+                },
+                "followers": {
+                    "type": "integer",
+                    "format": "int64",
+                    "x-go-name": "Followers"
+                },
+                "following": {
+                    "description": "relation with the current user",
+                    "type": "boolean",
+                    "x-go-name": "Following"
+                },
+                "goal": {
+                    "type": "string",
+                    "x-go-name": "Goal"
+                },
+                "member": {
+                    "type": "boolean",
+                    "x-go-name": "Member"
+                },
+                "members": {
+                    "type": "integer",
+                    "format": "int64",
+                    "x-go-name": "Members"
+                },
+                "open": {
+                    "type": "boolean",
+                    "x-go-name": "Open"
+                },
+                "owner": {
+                    "type": "boolean",
+                    "x-go-name": "Owner"
+                },
+                "photo": {
+                    "type": "string",
+                    "x-go-name": "Photo"
+                },
+                "private": {
+                    "type": "boolean",
+                    "x-go-name": "Private"
+                },
+                "visible": {
+                    "type": "boolean",
+                    "x-go-name": "Visible"
+                },
+                "website": {
+                    "type": "string",
+                    "x-go-name": "Website"
+                }
+            },
+            "x-go-package": "github.com/nerdzeu/nerdz-api/rest"
+        },
+        "UserRelation": {
+            "description": "UserRelation describes what the current user has to do with another user",
+            "type": "object",
+            "properties": {
+                "blacklisted": {
+                    "description": "the current user blacklisted the user",
+                    "type": "boolean",
+                    "x-go-name": "Blacklisted"
+                },
+                "follower": {
+                    "description": "the user follows the current user",
+                    "type": "boolean",
+                    "x-go-name": "Follower"
+                },
+                "followers": {
+                    "description": "number of followers and of users followed",
+                    "type": "integer",
+                    "format": "int64",
+                    "x-go-name": "Followers"
+                },
+                "following": {
+                    "description": "the current user follows the user",
+                    "type": "boolean",
+                    "x-go-name": "Following"
+                },
+                "followings": {
+                    "type": "integer",
+                    "format": "int64",
+                    "x-go-name": "Followings"
+                },
+                "whitelisted": {
+                    "description": "the current user whitelisted the user",
+                    "type": "boolean",
+                    "x-go-name": "Whitelisted"
+                }
+            },
+            "x-go-package": "github.com/nerdzeu/nerdz-api/rest"
+        },
+        "NewReaction": {
+            "description": "NewReaction represent a new reaction of the current user",
+            "type": "object",
+            "required": [
+                "reaction"
+            ],
+            "properties": {
+                "reaction": {
+                    "description": "the name of a reaction of GET /reactions",
+                    "type": "string",
+                    "x-go-name": "Reaction"
+                }
+            },
+            "x-go-package": "github.com/nerdzeu/nerdz-api/rest"
         }
     },
     "responses": {
@@ -5245,7 +7998,6 @@
                                         "x-go-name": "Name"
                                     },
                                     "owner": {
-                                        "type": "object",
                                         "x-go-name": "Owner"
                                     },
                                     "type": {
@@ -5320,6 +8072,13 @@
                                     "username": {
                                         "type": "string",
                                         "x-go-name": "Username"
+                                    },
+                                    "devices": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        },
+                                        "x-go-name": "Devices"
                                     }
                                 },
                                 "x-go-name": "Personal"
@@ -5420,7 +8179,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -5459,7 +8217,6 @@
                                             "x-go-name": "ID"
                                         },
                                         "interests": {
-                                            "type": "object",
                                             "x-go-name": "Interests"
                                         },
                                         "name": {
@@ -5492,6 +8249,13 @@
                                         "username": {
                                             "type": "string",
                                             "x-go-name": "Username"
+                                        },
+                                        "devices": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            },
+                                            "x-go-name": "Devices"
                                         }
                                     },
                                     "x-go-name": "Personal"
@@ -5593,7 +8357,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -5632,7 +8395,6 @@
                                             "x-go-name": "ID"
                                         },
                                         "interests": {
-                                            "type": "object",
                                             "x-go-name": "Interests"
                                         },
                                         "name": {
@@ -5665,6 +8427,13 @@
                                         "username": {
                                             "type": "string",
                                             "x-go-name": "Username"
+                                        },
+                                        "devices": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            },
+                                            "x-go-name": "Devices"
                                         }
                                     },
                                     "x-go-name": "Personal"
@@ -5766,7 +8535,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -5805,7 +8573,6 @@
                                             "x-go-name": "ID"
                                         },
                                         "interests": {
-                                            "type": "object",
                                             "x-go-name": "Interests"
                                         },
                                         "name": {
@@ -5838,6 +8605,13 @@
                                         "username": {
                                             "type": "string",
                                             "x-go-name": "Username"
+                                        },
+                                        "devices": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            },
+                                            "x-go-name": "Devices"
                                         }
                                     },
                                     "x-go-name": "Personal"
@@ -5925,7 +8699,6 @@
                                                     "x-go-name": "Name"
                                                 },
                                                 "owner": {
-                                                    "type": "object",
                                                     "x-go-name": "Owner"
                                                 },
                                                 "type": {
@@ -6055,7 +8828,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -6094,7 +8866,6 @@
                                             "x-go-name": "ID"
                                         },
                                         "interests": {
-                                            "type": "object",
                                             "x-go-name": "Interests"
                                         },
                                         "name": {
@@ -6127,6 +8898,13 @@
                                         "username": {
                                             "type": "string",
                                             "x-go-name": "Username"
+                                        },
+                                        "devices": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            },
+                                            "x-go-name": "Devices"
                                         }
                                     },
                                     "x-go-name": "Personal"
@@ -6228,7 +9006,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -6267,7 +9044,6 @@
                                             "x-go-name": "ID"
                                         },
                                         "interests": {
-                                            "type": "object",
                                             "x-go-name": "Interests"
                                         },
                                         "name": {
@@ -6300,6 +9076,13 @@
                                         "username": {
                                             "type": "string",
                                             "x-go-name": "Username"
+                                        },
+                                        "devices": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            },
+                                            "x-go-name": "Devices"
                                         }
                                     },
                                     "x-go-name": "Personal"
@@ -6397,7 +9180,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -6510,7 +9292,6 @@
                                                     "x-go-name": "Name"
                                                 },
                                                 "owner": {
-                                                    "type": "object",
                                                     "x-go-name": "Owner"
                                                 },
                                                 "type": {
@@ -6610,7 +9391,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -6666,7 +9446,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -6755,7 +9534,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -6820,7 +9598,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -6907,7 +9684,6 @@
                                         "x-go-name": "Name"
                                     },
                                     "owner": {
-                                        "type": "object",
                                         "x-go-name": "Owner"
                                     },
                                     "type": {
@@ -6972,7 +9748,6 @@
                                         "x-go-name": "Name"
                                     },
                                     "owner": {
-                                        "type": "object",
                                         "x-go-name": "Owner"
                                     },
                                     "type": {
@@ -7086,7 +9861,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -7175,7 +9949,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -7292,7 +10065,6 @@
                                         "x-go-name": "Name"
                                     },
                                     "owner": {
-                                        "type": "object",
                                         "x-go-name": "Owner"
                                     },
                                     "type": {
@@ -7381,7 +10153,6 @@
                                         "x-go-name": "Name"
                                     },
                                     "owner": {
-                                        "type": "object",
                                         "x-go-name": "Owner"
                                     },
                                     "type": {
@@ -7437,9 +10208,7 @@
                 "properties": {
                     "data": {
                         "type": "array",
-                        "items": {
-                            "type": "object"
-                        },
+                        "items": {},
                         "x-go-name": "Data"
                     },
                     "humanMessage": {
@@ -7505,7 +10274,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -7575,7 +10343,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -7658,7 +10425,6 @@
                                         "x-go-name": "Name"
                                     },
                                     "owner": {
-                                        "type": "object",
                                         "x-go-name": "Owner"
                                     },
                                     "type": {
@@ -7728,7 +10494,6 @@
                                         "x-go-name": "Name"
                                     },
                                     "owner": {
-                                        "type": "object",
                                         "x-go-name": "Owner"
                                     },
                                     "type": {
@@ -7776,9 +10541,7 @@
                 "properties": {
                     "data": {
                         "type": "array",
-                        "items": {
-                            "type": "object"
-                        },
+                        "items": {},
                         "x-go-name": "Data"
                     },
                     "humanMessage": {
@@ -7855,7 +10618,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -7904,9 +10666,7 @@
                 "properties": {
                     "data": {
                         "type": "array",
-                        "items": {
-                            "type": "object"
-                        },
+                        "items": {},
                         "x-go-name": "Data"
                     },
                     "humanMessage": {
@@ -7936,9 +10696,7 @@
                 "properties": {
                     "data": {
                         "type": "array",
-                        "items": {
-                            "type": "object"
-                        },
+                        "items": {},
                         "x-go-name": "Data"
                     },
                     "humanMessage": {
@@ -8034,7 +10792,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -8109,6 +10866,13 @@
                                         "username": {
                                             "type": "string",
                                             "x-go-name": "Username"
+                                        },
+                                        "devices": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            },
+                                            "x-go-name": "Devices"
                                         }
                                     },
                                     "x-go-name": "Personal"
@@ -8210,7 +10974,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -8249,7 +11012,6 @@
                                             "x-go-name": "ID"
                                         },
                                         "interests": {
-                                            "type": "object",
                                             "x-go-name": "Interests"
                                         },
                                         "name": {
@@ -8282,6 +11044,13 @@
                                         "username": {
                                             "type": "string",
                                             "x-go-name": "Username"
+                                        },
+                                        "devices": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            },
+                                            "x-go-name": "Devices"
                                         }
                                     },
                                     "x-go-name": "Personal"
@@ -8364,7 +11133,6 @@
                                         "x-go-name": "Name"
                                     },
                                     "owner": {
-                                        "type": "object",
                                         "x-go-name": "Owner"
                                     },
                                     "type": {
@@ -8490,7 +11258,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -8565,6 +11332,13 @@
                                         "username": {
                                             "type": "string",
                                             "x-go-name": "Username"
+                                        },
+                                        "devices": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            },
+                                            "x-go-name": "Devices"
                                         }
                                     },
                                     "x-go-name": "Personal"
@@ -8666,7 +11440,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -8705,7 +11478,6 @@
                                             "x-go-name": "ID"
                                         },
                                         "interests": {
-                                            "type": "object",
                                             "x-go-name": "Interests"
                                         },
                                         "name": {
@@ -8738,6 +11510,13 @@
                                         "username": {
                                             "type": "string",
                                             "x-go-name": "Username"
+                                        },
+                                        "devices": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            },
+                                            "x-go-name": "Devices"
                                         }
                                     },
                                     "x-go-name": "Personal"
@@ -8835,7 +11614,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -8948,7 +11726,6 @@
                                                     "x-go-name": "Name"
                                                 },
                                                 "owner": {
-                                                    "type": "object",
                                                     "x-go-name": "Owner"
                                                 },
                                                 "type": {
@@ -9080,7 +11857,6 @@
                                         "x-go-name": "Name"
                                     },
                                     "owner": {
-                                        "type": "object",
                                         "x-go-name": "Owner"
                                     },
                                     "type": {
@@ -9193,7 +11969,6 @@
                                                 "x-go-name": "Name"
                                             },
                                             "owner": {
-                                                "type": "object",
                                                 "x-go-name": "Owner"
                                             },
                                             "type": {
@@ -9297,7 +12072,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -9396,7 +12170,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -9490,7 +12263,6 @@
                                                     "x-go-name": "Name"
                                                 },
                                                 "owner": {
-                                                    "type": "object",
                                                     "x-go-name": "Owner"
                                                 },
                                                 "type": {
@@ -9588,7 +12360,6 @@
                                         "x-go-name": "Name"
                                     },
                                     "owner": {
-                                        "type": "object",
                                         "x-go-name": "Owner"
                                     },
                                     "type": {
@@ -9682,7 +12453,6 @@
                                                 "x-go-name": "Name"
                                             },
                                             "owner": {
-                                                "type": "object",
                                                 "x-go-name": "Owner"
                                             },
                                             "type": {
@@ -9745,9 +12515,7 @@
                 "properties": {
                     "data": {
                         "type": "array",
-                        "items": {
-                            "type": "object"
-                        },
+                        "items": {},
                         "x-go-name": "Data"
                     },
                     "humanMessage": {
@@ -9824,7 +12592,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -9906,7 +12673,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -9987,7 +12753,6 @@
                                                     "x-go-name": "Name"
                                                 },
                                                 "owner": {
-                                                    "type": "object",
                                                     "x-go-name": "Owner"
                                                 },
                                                 "type": {
@@ -10051,9 +12816,7 @@
                 "properties": {
                     "data": {
                         "type": "array",
-                        "items": {
-                            "type": "object"
-                        },
+                        "items": {},
                         "x-go-name": "Data"
                     },
                     "humanMessage": {
@@ -10147,7 +12910,6 @@
                                         "x-go-name": "Name"
                                     },
                                     "owner": {
-                                        "type": "object",
                                         "x-go-name": "Owner"
                                     },
                                     "type": {
@@ -10222,6 +12984,13 @@
                                     "username": {
                                         "type": "string",
                                         "x-go-name": "Username"
+                                    },
+                                    "devices": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        },
+                                        "x-go-name": "Devices"
                                     }
                                 },
                                 "x-go-name": "Personal"
@@ -10322,7 +13091,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -10361,7 +13129,6 @@
                                             "x-go-name": "ID"
                                         },
                                         "interests": {
-                                            "type": "object",
                                             "x-go-name": "Interests"
                                         },
                                         "name": {
@@ -10394,6 +13161,13 @@
                                         "username": {
                                             "type": "string",
                                             "x-go-name": "Username"
+                                        },
+                                        "devices": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            },
+                                            "x-go-name": "Devices"
                                         }
                                     },
                                     "x-go-name": "Personal"
@@ -10495,7 +13269,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -10534,7 +13307,6 @@
                                             "x-go-name": "ID"
                                         },
                                         "interests": {
-                                            "type": "object",
                                             "x-go-name": "Interests"
                                         },
                                         "name": {
@@ -10567,6 +13339,13 @@
                                         "username": {
                                             "type": "string",
                                             "x-go-name": "Username"
+                                        },
+                                        "devices": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            },
+                                            "x-go-name": "Devices"
                                         }
                                     },
                                     "x-go-name": "Personal"
@@ -10668,7 +13447,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -10707,7 +13485,6 @@
                                             "x-go-name": "ID"
                                         },
                                         "interests": {
-                                            "type": "object",
                                             "x-go-name": "Interests"
                                         },
                                         "name": {
@@ -10740,6 +13517,13 @@
                                         "username": {
                                             "type": "string",
                                             "x-go-name": "Username"
+                                        },
+                                        "devices": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            },
+                                            "x-go-name": "Devices"
                                         }
                                     },
                                     "x-go-name": "Personal"
@@ -10827,7 +13611,6 @@
                                                     "x-go-name": "Name"
                                                 },
                                                 "owner": {
-                                                    "type": "object",
                                                     "x-go-name": "Owner"
                                                 },
                                                 "type": {
@@ -10957,7 +13740,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -10996,7 +13778,6 @@
                                             "x-go-name": "ID"
                                         },
                                         "interests": {
-                                            "type": "object",
                                             "x-go-name": "Interests"
                                         },
                                         "name": {
@@ -11029,6 +13810,13 @@
                                         "username": {
                                             "type": "string",
                                             "x-go-name": "Username"
+                                        },
+                                        "devices": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            },
+                                            "x-go-name": "Devices"
                                         }
                                     },
                                     "x-go-name": "Personal"
@@ -11130,7 +13918,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -11169,7 +13956,6 @@
                                             "x-go-name": "ID"
                                         },
                                         "interests": {
-                                            "type": "object",
                                             "x-go-name": "Interests"
                                         },
                                         "name": {
@@ -11202,6 +13988,13 @@
                                         "username": {
                                             "type": "string",
                                             "x-go-name": "Username"
+                                        },
+                                        "devices": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            },
+                                            "x-go-name": "Devices"
                                         }
                                     },
                                     "x-go-name": "Personal"
@@ -11299,7 +14092,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -11388,7 +14180,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -11505,7 +14296,6 @@
                                         "x-go-name": "Name"
                                     },
                                     "owner": {
-                                        "type": "object",
                                         "x-go-name": "Owner"
                                     },
                                     "type": {
@@ -11594,7 +14384,6 @@
                                         "x-go-name": "Name"
                                     },
                                     "owner": {
-                                        "type": "object",
                                         "x-go-name": "Owner"
                                     },
                                     "type": {
@@ -11650,9 +14439,7 @@
                 "properties": {
                     "data": {
                         "type": "array",
-                        "items": {
-                            "type": "object"
-                        },
+                        "items": {},
                         "x-go-name": "Data"
                     },
                     "humanMessage": {
@@ -11718,7 +14505,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -11788,7 +14574,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -11871,7 +14656,6 @@
                                         "x-go-name": "Name"
                                     },
                                     "owner": {
-                                        "type": "object",
                                         "x-go-name": "Owner"
                                     },
                                     "type": {
@@ -11941,7 +14725,6 @@
                                         "x-go-name": "Name"
                                     },
                                     "owner": {
-                                        "type": "object",
                                         "x-go-name": "Owner"
                                     },
                                     "type": {
@@ -11989,9 +14772,7 @@
                 "properties": {
                     "data": {
                         "type": "array",
-                        "items": {
-                            "type": "object"
-                        },
+                        "items": {},
                         "x-go-name": "Data"
                     },
                     "humanMessage": {
@@ -12068,7 +14849,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -12117,9 +14897,7 @@
                 "properties": {
                     "data": {
                         "type": "array",
-                        "items": {
-                            "type": "object"
-                        },
+                        "items": {},
                         "x-go-name": "Data"
                     },
                     "humanMessage": {
@@ -12149,9 +14927,7 @@
                 "properties": {
                     "data": {
                         "type": "array",
-                        "items": {
-                            "type": "object"
-                        },
+                        "items": {},
                         "x-go-name": "Data"
                     },
                     "humanMessage": {
@@ -12247,7 +15023,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -12322,6 +15097,13 @@
                                         "username": {
                                             "type": "string",
                                             "x-go-name": "Username"
+                                        },
+                                        "devices": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            },
+                                            "x-go-name": "Devices"
                                         }
                                     },
                                     "x-go-name": "Personal"
@@ -12423,7 +15205,6 @@
                                             "x-go-name": "Name"
                                         },
                                         "owner": {
-                                            "type": "object",
                                             "x-go-name": "Owner"
                                         },
                                         "type": {
@@ -12462,7 +15243,6 @@
                                             "x-go-name": "ID"
                                         },
                                         "interests": {
-                                            "type": "object",
                                             "x-go-name": "Interests"
                                         },
                                         "name": {
@@ -12495,6 +15275,13 @@
                                         "username": {
                                             "type": "string",
                                             "x-go-name": "Username"
+                                        },
+                                        "devices": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            },
+                                            "x-go-name": "Devices"
                                         }
                                     },
                                     "x-go-name": "Personal"
@@ -12525,9 +15312,7 @@
         },
         "apiResponse": {
             "description": "Response represents the response format of the API",
-            "schema": {
-                "type": "object"
-            },
+            "schema": {},
             "headers": {
                 "humanMessage": {
                     "type": "string",
@@ -12551,18 +15336,18 @@
         "projectInfo": {
             "description": "ProjectInfo represents the project information",
             "schema": {
-                "$ref": "#/definitions/InfoTO"
+                "$ref": "#/definitions/ProjectDetails"
             }
         },
         "userInfo": {
-            "description": "Userinformation represents the user information",
+            "description": "UserInfo represents the user information",
             "schema": {
-                "$ref": "#/definitions/PersonalInfoTO"
+                "$ref": "#/definitions/UserRelation"
             }
         }
     },
     "securityDefinitions": {
-        "oauth2_implicit": {
+        "oauth": {
             "description": "OAuth2 implicit flow",
             "type": "oauth2",
             "flow": "implicit",

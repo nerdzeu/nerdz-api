@@ -5845,6 +5845,1806 @@
                     }
                 ]
             }
+        },
+        "/me/pms/{other}/{pmid}/reactions": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "pm",
+                    "reactions"
+                ],
+                "summary": "Returns who reacted to a private message, and with what, the oldest first.",
+                "operationId": "GetMePmReactions",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pmid",
+                        "description": "a PMID is the ID of the PM",
+                        "name": "pmid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Other",
+                        "description": "Other is the ID of the other user",
+                        "name": "other",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "pms:read"
+                        ]
+                    }
+                ]
+            },
+            "post": {
+                "description": "A user can add more than one reaction, each once: adding it again changes nothing.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "pm",
+                    "reactions"
+                ],
+                "summary": "Adds a reaction of the current user to a private message, and returns it.",
+                "operationId": "NewMePmReaction",
+                "parameters": [
+                    {
+                        "name": "Body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/NewReaction"
+                        }
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pmid",
+                        "description": "a PMID is the ID of the PM",
+                        "name": "pmid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Other",
+                        "description": "Other is the ID of the other user",
+                        "name": "other",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "pms:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/me/pms/{other}/{pmid}/reactions/{reaction}": {
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "pm",
+                    "reactions"
+                ],
+                "summary": "Removes a reaction of the current user from a private message.",
+                "operationId": "DeleteMePmReaction",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-go-name": "Reaction",
+                        "description": "Reaction is the name of a reaction of GET /reactions",
+                        "name": "reaction",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pmid",
+                        "description": "a PMID is the ID of the PM",
+                        "name": "pmid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Other",
+                        "description": "Other is the ID of the other user",
+                        "name": "other",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "pms:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/me/posts/{pid}/close": {
+            "post": {
+                "description": "Nobody can comment a closed post. Only who can delete the post can close it.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "post"
+                ],
+                "summary": "Closes a post on the board of the current user, and returns it.",
+                "operationId": "CloseMePost",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:write"
+                        ]
+                    }
+                ]
+            },
+            "delete": {
+                "description": "Only who can delete the post can open it.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "post"
+                ],
+                "summary": "Opens again a post on the board of the current user that was closed, and returns it.",
+                "operationId": "OpenMePost",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/me/posts/{pid}/comments/{cid}/reactions": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "post",
+                    "comment",
+                    "reactions"
+                ],
+                "summary": "Returns who reacted to a comment to a post on the board of the current user, and with what, the oldest first.",
+                "operationId": "GetMePostCommentReactions",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Cid",
+                        "description": "a Cid is the Comment ID",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_comments:read"
+                        ]
+                    }
+                ]
+            },
+            "post": {
+                "description": "A user can add more than one reaction, each once: adding it again changes nothing.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "post",
+                    "comment",
+                    "reactions"
+                ],
+                "summary": "Adds a reaction of the current user to a comment to a post on the board of the current user, and returns it.",
+                "operationId": "NewMePostCommentReaction",
+                "parameters": [
+                    {
+                        "name": "Body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/NewReaction"
+                        }
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Cid",
+                        "description": "a Cid is the Comment ID",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_comments:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/me/posts/{pid}/comments/{cid}/reactions/{reaction}": {
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "post",
+                    "comment",
+                    "reactions"
+                ],
+                "summary": "Removes a reaction of the current user from a comment to a post on the board of the current user.",
+                "operationId": "DeleteMePostCommentReaction",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-go-name": "Reaction",
+                        "description": "Reaction is the name of a reaction of GET /reactions",
+                        "name": "reaction",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Cid",
+                        "description": "a Cid is the Comment ID",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_comments:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/me/posts/{pid}/comments/{cid}/revisions": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "post",
+                    "comment",
+                    "revisions"
+                ],
+                "summary": "Returns the earlier versions of a comment to a post on the board of the current user, the oldest first.",
+                "operationId": "GetMePostCommentRevisions",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Cid",
+                        "description": "a Cid is the Comment ID",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_comments:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/me/posts/{pid}/mutes": {
+            "get": {
+                "description": "They are added with POST /me/posts/{pid}/locks/{target}.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "post",
+                    "locks"
+                ],
+                "summary": "Returns the users whose comments on a post on the board of the current user do not notify the current user.",
+                "operationId": "GetMePostMutes",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/me/posts/{pid}/reactions": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "post",
+                    "reactions"
+                ],
+                "summary": "Returns who reacted to a post on the board of the current user, and with what, the oldest first.",
+                "operationId": "GetMePostReactions",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:read"
+                        ]
+                    }
+                ]
+            },
+            "post": {
+                "description": "A user can add more than one reaction, each once: adding it again changes nothing.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "post",
+                    "reactions"
+                ],
+                "summary": "Adds a reaction of the current user to a post on the board of the current user, and returns it.",
+                "operationId": "NewMePostReaction",
+                "parameters": [
+                    {
+                        "name": "Body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/NewReaction"
+                        }
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/me/posts/{pid}/reactions/{reaction}": {
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "post",
+                    "reactions"
+                ],
+                "summary": "Removes a reaction of the current user from a post on the board of the current user.",
+                "operationId": "DeleteMePostReaction",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-go-name": "Reaction",
+                        "description": "Reaction is the name of a reaction of GET /reactions",
+                        "name": "reaction",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/me/posts/{pid}/revisions": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me",
+                    "post",
+                    "revisions"
+                ],
+                "summary": "Returns the earlier versions of a post on the board of the current user, the oldest first.",
+                "operationId": "GetMePostRevisions",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/projects/{id}/posts/{pid}/close": {
+            "post": {
+                "description": "Nobody can comment a closed post. Only who can delete the post can close it.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "project",
+                    "post"
+                ],
+                "summary": "Closes a post of a project, and returns it.",
+                "operationId": "CloseProjectPost",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "project_messages:write"
+                        ]
+                    }
+                ]
+            },
+            "delete": {
+                "description": "Only who can delete the post can open it.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "project",
+                    "post"
+                ],
+                "summary": "Opens again a post of a project that was closed, and returns it.",
+                "operationId": "OpenProjectPost",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "project_messages:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/projects/{id}/posts/{pid}/comments/{cid}/reactions": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "project",
+                    "post",
+                    "comment",
+                    "reactions"
+                ],
+                "summary": "Returns who reacted to a comment to a post of a project, and with what, the oldest first.",
+                "operationId": "GetProjectPostCommentReactions",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Cid",
+                        "description": "a Cid is the Comment ID",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "project_comments:read"
+                        ]
+                    }
+                ]
+            },
+            "post": {
+                "description": "A user can add more than one reaction, each once: adding it again changes nothing.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "project",
+                    "post",
+                    "comment",
+                    "reactions"
+                ],
+                "summary": "Adds a reaction of the current user to a comment to a post of a project, and returns it.",
+                "operationId": "NewProjectPostCommentReaction",
+                "parameters": [
+                    {
+                        "name": "Body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/NewReaction"
+                        }
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Cid",
+                        "description": "a Cid is the Comment ID",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "project_comments:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/projects/{id}/posts/{pid}/comments/{cid}/reactions/{reaction}": {
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "project",
+                    "post",
+                    "comment",
+                    "reactions"
+                ],
+                "summary": "Removes a reaction of the current user from a comment to a post of a project.",
+                "operationId": "DeleteProjectPostCommentReaction",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-go-name": "Reaction",
+                        "description": "Reaction is the name of a reaction of GET /reactions",
+                        "name": "reaction",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Cid",
+                        "description": "a Cid is the Comment ID",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "project_comments:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/projects/{id}/posts/{pid}/comments/{cid}/revisions": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "project",
+                    "post",
+                    "comment",
+                    "revisions"
+                ],
+                "summary": "Returns the earlier versions of a comment to a post of a project, the oldest first.",
+                "operationId": "GetProjectPostCommentRevisions",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Cid",
+                        "description": "a Cid is the Comment ID",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "project_comments:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/projects/{id}/posts/{pid}/mutes": {
+            "get": {
+                "description": "They are added with POST /projects/{id}/posts/{pid}/locks/{target}.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "project",
+                    "post",
+                    "locks"
+                ],
+                "summary": "Returns the users whose comments on a post of a project do not notify the current user.",
+                "operationId": "GetProjectPostMutes",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "project_messages:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/projects/{id}/posts/{pid}/reactions": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "project",
+                    "post",
+                    "reactions"
+                ],
+                "summary": "Returns who reacted to a post of a project, and with what, the oldest first.",
+                "operationId": "GetProjectPostReactions",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "project_messages:read"
+                        ]
+                    }
+                ]
+            },
+            "post": {
+                "description": "A user can add more than one reaction, each once: adding it again changes nothing.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "project",
+                    "post",
+                    "reactions"
+                ],
+                "summary": "Adds a reaction of the current user to a post of a project, and returns it.",
+                "operationId": "NewProjectPostReaction",
+                "parameters": [
+                    {
+                        "name": "Body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/NewReaction"
+                        }
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "project_messages:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/projects/{id}/posts/{pid}/reactions/{reaction}": {
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "project",
+                    "post",
+                    "reactions"
+                ],
+                "summary": "Removes a reaction of the current user from a post of a project.",
+                "operationId": "DeleteProjectPostReaction",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-go-name": "Reaction",
+                        "description": "Reaction is the name of a reaction of GET /reactions",
+                        "name": "reaction",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "project_messages:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/projects/{id}/posts/{pid}/revisions": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "project",
+                    "post",
+                    "revisions"
+                ],
+                "summary": "Returns the earlier versions of a post of a project, the oldest first.",
+                "operationId": "GetProjectPostRevisions",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "project_messages:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/users/{id}/posts/{pid}/close": {
+            "post": {
+                "description": "Nobody can comment a closed post. Only who can delete the post can close it.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users",
+                    "post"
+                ],
+                "summary": "Closes a post on the board of a user, and returns it.",
+                "operationId": "CloseUserPost",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:write"
+                        ]
+                    }
+                ]
+            },
+            "delete": {
+                "description": "Only who can delete the post can open it.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users",
+                    "post"
+                ],
+                "summary": "Opens again a post on the board of a user that was closed, and returns it.",
+                "operationId": "OpenUserPost",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/users/{id}/posts/{pid}/comments/{cid}/reactions": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users",
+                    "post",
+                    "comment",
+                    "reactions"
+                ],
+                "summary": "Returns who reacted to a comment to a post on the board of a user, and with what, the oldest first.",
+                "operationId": "GetUserPostCommentReactions",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Cid",
+                        "description": "a Cid is the Comment ID",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_comments:read"
+                        ]
+                    }
+                ]
+            },
+            "post": {
+                "description": "A user can add more than one reaction, each once: adding it again changes nothing.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users",
+                    "post",
+                    "comment",
+                    "reactions"
+                ],
+                "summary": "Adds a reaction of the current user to a comment to a post on the board of a user, and returns it.",
+                "operationId": "NewUserPostCommentReaction",
+                "parameters": [
+                    {
+                        "name": "Body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/NewReaction"
+                        }
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Cid",
+                        "description": "a Cid is the Comment ID",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_comments:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/users/{id}/posts/{pid}/comments/{cid}/reactions/{reaction}": {
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users",
+                    "post",
+                    "comment",
+                    "reactions"
+                ],
+                "summary": "Removes a reaction of the current user from a comment to a post on the board of a user.",
+                "operationId": "DeleteUserPostCommentReaction",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-go-name": "Reaction",
+                        "description": "Reaction is the name of a reaction of GET /reactions",
+                        "name": "reaction",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Cid",
+                        "description": "a Cid is the Comment ID",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_comments:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/users/{id}/posts/{pid}/comments/{cid}/revisions": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users",
+                    "post",
+                    "comment",
+                    "revisions"
+                ],
+                "summary": "Returns the earlier versions of a comment to a post on the board of a user, the oldest first.",
+                "operationId": "GetUserPostCommentRevisions",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Cid",
+                        "description": "a Cid is the Comment ID",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_comments:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/users/{id}/posts/{pid}/mutes": {
+            "get": {
+                "description": "They are added with POST /users/{id}/posts/{pid}/locks/{target}.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users",
+                    "post",
+                    "locks"
+                ],
+                "summary": "Returns the users whose comments on a post on the board of a user do not notify the current user.",
+                "operationId": "GetUserPostMutes",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:read"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/users/{id}/posts/{pid}/reactions": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users",
+                    "post",
+                    "reactions"
+                ],
+                "summary": "Returns who reacted to a post on the board of a user, and with what, the oldest first.",
+                "operationId": "GetUserPostReactions",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:read"
+                        ]
+                    }
+                ]
+            },
+            "post": {
+                "description": "A user can add more than one reaction, each once: adding it again changes nothing.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users",
+                    "post",
+                    "reactions"
+                ],
+                "summary": "Adds a reaction of the current user to a post on the board of a user, and returns it.",
+                "operationId": "NewUserPostReaction",
+                "parameters": [
+                    {
+                        "name": "Body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/NewReaction"
+                        }
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/users/{id}/posts/{pid}/reactions/{reaction}": {
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users",
+                    "post",
+                    "reactions"
+                ],
+                "summary": "Removes a reaction of the current user from a post on the board of a user.",
+                "operationId": "DeleteUserPostReaction",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-go-name": "Reaction",
+                        "description": "Reaction is the name of a reaction of GET /reactions",
+                        "name": "reaction",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/users/{id}/posts/{pid}/revisions": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users",
+                    "post",
+                    "revisions"
+                ],
+                "summary": "Returns the earlier versions of a post on the board of a user, the oldest first.",
+                "operationId": "GetUserPostRevisions",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "Pid",
+                        "description": "a Pid is the post id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ID",
+                        "description": "a ID is the User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "$ref": "#/responses/apiResponse"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth": [
+                            "profile_messages:read"
+                        ]
+                    }
+                ]
+            }
         }
     },
     "definitions": {
@@ -6106,6 +7906,21 @@
                     "description": "the current user whitelisted the user",
                     "type": "boolean",
                     "x-go-name": "Whitelisted"
+                }
+            },
+            "x-go-package": "github.com/nerdzeu/nerdz-api/rest"
+        },
+        "NewReaction": {
+            "description": "NewReaction represent a new reaction of the current user",
+            "type": "object",
+            "required": [
+                "reaction"
+            ],
+            "properties": {
+                "reaction": {
+                    "description": "the name of a reaction of GET /reactions",
+                    "type": "string",
+                    "x-go-name": "Reaction"
                 }
             },
             "x-go-package": "github.com/nerdzeu/nerdz-api/rest"

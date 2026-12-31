@@ -66,11 +66,31 @@ type NewVote struct {
 
 // NewReaction represent a new reaction of the current user
 //
-// swagger:parameters addReaction
+// swagger:model
 type NewReaction struct {
 	// the name of a reaction of GET /reactions
 	//
+	// required: true
+	Reaction string `json:"reaction"`
+}
+
+// NewReactionBody is the body of the requests that add a reaction
+//
+// swagger:parameters NewUserPostReaction NewUserPostCommentReaction NewMePostReaction NewMePostCommentReaction NewProjectPostReaction NewProjectPostCommentReaction NewMePmReaction
+type NewReactionBody struct {
 	// in: body
+	// required: true
+	Body NewReaction
+}
+
+// ReactionName is the name of the reaction to remove
+//
+// swagger:parameters DeleteUserPostReaction DeleteUserPostCommentReaction DeleteMePostReaction DeleteMePostCommentReaction DeleteProjectPostReaction DeleteProjectPostCommentReaction DeleteMePmReaction
+type ReactionName struct {
+	// Reaction is the name of a reaction of GET /reactions
+	//
+	// in: path
+	// required: true
 	Reaction string `json:"reaction"`
 }
 
@@ -143,7 +163,7 @@ type ProjectInfo struct {
 
 // PostID is the post ID swagger parameter
 //
-// swagger:parameters GetUserPost DeleteUserPost EditUserPost GetUserPostComments GetUserPostComment NewUserPostComment EditUserPostComment DeleteUserPostComment GetUserPostVotes NewUserPostVote GetUserPostCommentsVotes NewUserPostCommentVote GetUserPostBookmarks NewUserPostBookmark DeleteUserPostBookmark GetUserPostLurks NewUserPostLurk DeleteUserPostLurk GetUserPostLock NewUserPostLock DeleteUserPostLock NewUserNewPostUserLock DeleteUserPostUserLock EditMePost DeleteMePostComment DeleteMePost EditMeComment NewMePostComment GetMePostVotes NewMePostVote GetMePostCommentsVotes NewMePostCommentVote GetMePostBookmarks NewMePostBookmark DeleteMePostBookmark GetMePostLurks NewMePostLurk DeleteMePostLurk GetMePostLock NewMePostLock DeleteMePostLock NewMeNewPostUserLock DeleteMePostUserLock getProjectPost DeleteProjectPost EditProjectPost getProjectPostComments GetProjectPostComment NewProjectPostComment EditProjectPostComment DeleteProjectPostComment GetProjectPostVotes NewProjectPostVote GetProjectPostCommentsVotes NewProjectPostCommentVote GetProjectPostBookmarks NewProjectPostBookmark DeleteProjectPostBookmark GetProjectPostLurks NewProjectPostLurk DeleteProjectPostLurk GetProjectPostLock NewProjectPostLock DeleteProjectPostLock NewUserNewPostProjectLock DeleteProjectPostUserLock GetMePostComment GetMePostComments GetMePost
+// swagger:parameters GetUserPost DeleteUserPost EditUserPost GetUserPostComments GetUserPostComment NewUserPostComment EditUserPostComment DeleteUserPostComment GetUserPostVotes NewUserPostVote GetUserPostCommentsVotes NewUserPostCommentVote GetUserPostBookmarks NewUserPostBookmark DeleteUserPostBookmark GetUserPostLurks NewUserPostLurk DeleteUserPostLurk GetUserPostLock NewUserPostLock DeleteUserPostLock NewUserNewPostUserLock DeleteUserPostUserLock EditMePost DeleteMePostComment DeleteMePost EditMeComment NewMePostComment GetMePostVotes NewMePostVote GetMePostCommentsVotes NewMePostCommentVote GetMePostBookmarks NewMePostBookmark DeleteMePostBookmark GetMePostLurks NewMePostLurk DeleteMePostLurk GetMePostLock NewMePostLock DeleteMePostLock NewMeNewPostUserLock DeleteMePostUserLock getProjectPost DeleteProjectPost EditProjectPost getProjectPostComments GetProjectPostComment NewProjectPostComment EditProjectPostComment DeleteProjectPostComment GetProjectPostVotes NewProjectPostVote GetProjectPostCommentsVotes NewProjectPostCommentVote GetProjectPostBookmarks NewProjectPostBookmark DeleteProjectPostBookmark GetProjectPostLurks NewProjectPostLurk DeleteProjectPostLurk GetProjectPostLock NewProjectPostLock DeleteProjectPostLock NewUserNewPostProjectLock DeleteProjectPostUserLock GetMePostComment GetMePostComments GetMePost GetUserPostReactions NewUserPostReaction DeleteUserPostReaction GetUserPostMutes CloseUserPost OpenUserPost GetUserPostRevisions GetUserPostCommentReactions NewUserPostCommentReaction DeleteUserPostCommentReaction GetUserPostCommentRevisions GetMePostReactions NewMePostReaction DeleteMePostReaction GetMePostMutes CloseMePost OpenMePost GetMePostRevisions GetMePostCommentReactions NewMePostCommentReaction DeleteMePostCommentReaction GetMePostCommentRevisions GetProjectPostReactions NewProjectPostReaction DeleteProjectPostReaction GetProjectPostMutes CloseProjectPost OpenProjectPost GetProjectPostRevisions GetProjectPostCommentReactions NewProjectPostCommentReaction DeleteProjectPostCommentReaction GetProjectPostCommentRevisions
 type PostID struct {
 	// a Pid is the post id
 	//
@@ -154,7 +174,7 @@ type PostID struct {
 
 // ID is the ID of the referenced board, user or project
 //
-// swagger:parameters GetUserPosts GetUserPost NewUserPost DeleteUserPost EditUserPost GetUserPostComments GetUserPostComment NewUserPostComment EditUserPostComment DeleteUserPostComment GetUserInfo GetUserFriends GetUserMedia GetUserFollowers GetUserFollowing GetProjectFollowing GetWhitelist GetWhitelisting GetBlacklist GetBlacklisting GetUserPostVotes NewUserPostVote GetUserPostCommentsVotes NewUserPostCommentVote GetUserPostBookmarks NewUserPostBookmark DeleteUserPostBookmark GetUserPostLurks NewUserPostLurk DeleteUserPostLurk GetUserPostLock NewUserPostLock DeleteUserPostLock NewUserNewPostUserLock DeleteUserPostUserLock getProjectPosts getProjectPost NewProjectPost DeleteProjectPost EditProjectPost getProjectPostComments GetProjectPostComment NewProjectPostComment EditProjectPostComment DeleteProjectPostComment getProjectInfo getProjectMembers getProjectFollowers GetProjectPostVotes NewProjectPostVote GetProjectPostCommentsVotes NewProjectPostCommentVote GetProjectPostBookmarks NewProjectPostBookmark DeleteProjectPostBookmark GetProjectPostLurks NewProjectPostLurk DeleteProjectPostLurk GetProjectPostLock NewProjectPostLock DeleteProjectPostLock NewUserNewPostProjectLock DeleteProjectPostUserLock GetUserHashtags EditProject DeleteProject NewProjectMember DeleteProjectMember
+// swagger:parameters GetUserPosts GetUserPost NewUserPost DeleteUserPost EditUserPost GetUserPostComments GetUserPostComment NewUserPostComment EditUserPostComment DeleteUserPostComment GetUserInfo GetUserFriends GetUserMedia GetUserFollowers GetUserFollowing GetProjectFollowing GetWhitelist GetWhitelisting GetBlacklist GetBlacklisting GetUserPostVotes NewUserPostVote GetUserPostCommentsVotes NewUserPostCommentVote GetUserPostBookmarks NewUserPostBookmark DeleteUserPostBookmark GetUserPostLurks NewUserPostLurk DeleteUserPostLurk GetUserPostLock NewUserPostLock DeleteUserPostLock NewUserNewPostUserLock DeleteUserPostUserLock getProjectPosts getProjectPost NewProjectPost DeleteProjectPost EditProjectPost getProjectPostComments GetProjectPostComment NewProjectPostComment EditProjectPostComment DeleteProjectPostComment getProjectInfo getProjectMembers getProjectFollowers GetProjectPostVotes NewProjectPostVote GetProjectPostCommentsVotes NewProjectPostCommentVote GetProjectPostBookmarks NewProjectPostBookmark DeleteProjectPostBookmark GetProjectPostLurks NewProjectPostLurk DeleteProjectPostLurk GetProjectPostLock NewProjectPostLock DeleteProjectPostLock NewUserNewPostProjectLock DeleteProjectPostUserLock GetUserHashtags EditProject DeleteProject NewProjectMember DeleteProjectMember GetUserPostReactions NewUserPostReaction DeleteUserPostReaction GetUserPostMutes CloseUserPost OpenUserPost GetUserPostRevisions GetUserPostCommentReactions NewUserPostCommentReaction DeleteUserPostCommentReaction GetUserPostCommentRevisions GetProjectPostReactions NewProjectPostReaction DeleteProjectPostReaction GetProjectPostMutes CloseProjectPost OpenProjectPost GetProjectPostRevisions GetProjectPostCommentReactions NewProjectPostCommentReaction DeleteProjectPostCommentReaction GetProjectPostCommentRevisions
 type ID struct {
 	// a ID is the User ID
 	//
@@ -176,7 +196,7 @@ type Target struct {
 
 // CommentID is the ID of the comment
 //
-// swagger:parameters  GetUserPostComment EditUserPostComment DeleteUserPostComment GetUserPostCommentsVotes NewUserPostCommentVote DeleteMePostComment EditMeComment GetMePostCommentsVotes NewMePostCommentVote GetProjectPostComment EditProjectPostComment DeleteProjectPostComment GetProjectPostCommentsVotes NewProjectPostCommentVote GetMePostComment
+// swagger:parameters  GetUserPostComment EditUserPostComment DeleteUserPostComment GetUserPostCommentsVotes NewUserPostCommentVote DeleteMePostComment EditMeComment GetMePostCommentsVotes NewMePostCommentVote GetProjectPostComment EditProjectPostComment DeleteProjectPostComment GetProjectPostCommentsVotes NewProjectPostCommentVote GetMePostComment GetUserPostCommentReactions NewUserPostCommentReaction DeleteUserPostCommentReaction GetUserPostCommentRevisions GetMePostCommentReactions NewMePostCommentReaction DeleteMePostCommentReaction GetMePostCommentRevisions GetProjectPostCommentReactions NewProjectPostCommentReaction DeleteProjectPostCommentReaction GetProjectPostCommentRevisions
 type CommentID struct {
 	// a Cid is the Comment ID
 	//
@@ -187,7 +207,7 @@ type CommentID struct {
 
 // PmID is the ID of the PM
 //
-// swagger:parameters GetMePm EditMePm DeleteMePm GetMePmVotes NewMePmVote
+// swagger:parameters GetMePm EditMePm DeleteMePm GetMePmVotes NewMePmVote GetMePmReactions NewMePmReaction DeleteMePmReaction
 type PmID struct {
 	// a PMID is the ID of the PM
 	//
@@ -198,7 +218,7 @@ type PmID struct {
 
 // OtherID is the ID of the other user
 //
-// swagger:parameters getMeConversation DeleteMePms GetMePm NewMePm EditMePm DeleteMePm GetMePmVotes NewMePmVote
+// swagger:parameters getMeConversation DeleteMePms GetMePm NewMePm EditMePm DeleteMePm GetMePmVotes NewMePmVote GetMePmReactions NewMePmReaction DeleteMePmReaction
 type OtherID struct {
 	// Other is the ID of the other user
 	//
